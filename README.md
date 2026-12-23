@@ -1,26 +1,20 @@
 # Research Copilot
 
-[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Benchmarks](#what-we-measured) · [Development](docs/development.md)
+## Project background
 
-A desktop web app for reading papers and checking experimental results. Ask a question across PDFs, compare reported scores, then click a number to see the original table cell.
+A literature review often starts with a spreadsheet. You copy a score from one paper, find the same model in another, and notice a small discrepancy. **Which number belongs in your comparison?**
 
-![Research Copilot's animated home page, recorded in a desktop browser](docs/screenshots/home.gif)
+Take BERT LARGE on CoLA. The [BERT paper, Table 1](https://arxiv.org/pdf/1810.04805#page=6) reports **60.5** on the test set. The [RoBERTa paper, Table 5](https://arxiv.org/pdf/1907.11692#page=8) lists **60.6** for the same model on the development set. Without the split and the source row, that difference is easy to mistake for a performance gain.
 
-## From a score to its source
+Research Copilot keeps the evidence beside the comparison. Upload papers to a conversation, look up a metric, and click a score to highlight its cell in the original PDF. You can check the row, column and experiment notes before using the result in your own work.
 
-BERT BASE scored **52.1** on CoLA. Which split was it? Was **60.5** reported under the same conditions? Open the two rows side by side with the source. The reader highlights the selected number on page 6 of the [BERT paper](https://arxiv.org/pdf/1810.04805#page=6). Check the experimental settings before calculating a difference, or export the evidence as CSV.
+[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Try it with BERT](#check-a-result) · [Benchmarks](#benchmarks) · [Architecture](docs/architecture.md)
 
-![CoLA results alongside Table 1 in the BERT PDF, with 52.1 highlighted](docs/screenshots/compare.png)
-
-**Deep Research** keeps a separate collection for each conversation. Upload papers with **+**, ask follow-ups, build a comparison table or draft a cited report in the same thread. Optional projects share background instructions across conversations. Each thread keeps its own PDFs, index, messages and jobs.
-
-**Paper Reader** keeps an independent library. Select a passage to save a note, translate it locally between English and Chinese, or ask a question about the open paper. Translation requires browser support and may need a one-time language pack download. There is no cloud translation fallback.
-
-![A selected BERT passage with a note beside it](docs/screenshots/reader.png)
+![Research Copilot home page with its animated orbital mark](docs/screenshots/home.gif)
 
 ## Quick start
 
-Run from a source checkout with Python 3.12. The built web assets are included.
+Run the web app locally with Python 3.12. The frontend is prebuilt, and **the example below needs no API key**. The interface is in Chinese and accepts English commands.
 
 ```bash
 git clone https://github.com/zhengxun-lee/research-copilot-agent.git
@@ -31,38 +25,96 @@ python -m pip install -r requirements.txt
 python web_app.py
 ```
 
-Open [127.0.0.1:7860](http://127.0.0.1:7860). The interface is in Chinese.
+<details>
+<summary>Windows PowerShell</summary>
 
-1. Open **深度研究** and upload a text-based PDF with **+**. Try [BERT](https://arxiv.org/pdf/1810.04805).
-2. Send `查原表 CoLA` and click **52.1**. PDF reading, notes, local search and table lookup work without a model key.
-3. For generated answers and reports, configure an OpenAI-compatible endpoint in **设置 → 对话模型**. You can also ask general questions without attaching a PDF.
+```powershell
+git clone https://github.com/zhengxun-lee/research-copilot-agent.git
+Set-Location research-copilot-agent
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe web_app.py
+```
 
-When using a remote model, relevant excerpts, questions and conversation context can leave your machine. Review [configuration and storage](docs/configuration.md) before working with private documents. Keep the server on localhost. This is a single-user application without account-based access control.
+</details>
 
-## What we measured
+Open [127.0.0.1:7860](http://127.0.0.1:7860). Keep the server on localhost. It is designed for one user and has no sign-in or access controls.
 
-Five public papers, 60 labelled GLUE table lookups, no model calls. The table extractor returned **56 unique correct matches** and **4 ambiguous matches**. All 60 candidate lists included the labelled cell. Scan-only PDFs, merged headers and complex layouts can require manual checks. These measurements cover a small development set.
+## Check a result
 
-The separate search benchmark used 842 chunks in one SQLite FTS5 index. Each query targeted one paper. All 60 queries returned the same ordered top six passages across plans, including the labelled page.
+**How far apart are BERT BASE and BERT LARGE on the CoLA test set?**
 
-| Local retrieval, 600 calls per plan | Median | P95 |
+1. Download the [BERT paper](https://arxiv.org/pdf/1810.04805). Open **深度研究** (Deep Research) and use **+** to upload the PDF.
+2. Once the paper is ready, send `/lookup CoLA`. Click **52.1** to open Table 1 on page 6. The reader highlights the cell in the BERT BASE row.
+3. Select **BERT BASE** first and **BERT LARGE** second. Verify the split, metric, units and setup in the paper, then confirm the comparison. The difference is **+8.4** on the reported scale, from 52.1 to 60.5.
+
+![BERT BASE and BERT LARGE selected on the left, with 52.1 highlighted in the source PDF on the right](docs/screenshots/compare.png)
+
+To reproduce the mismatch above, add the [RoBERTa PDF](https://arxiv.org/pdf/1907.11692) to the same conversation and run `/lookup CoLA` again. Select **60.5** and **60.6**. The app flags the different splits and skips the subtraction. You can still export both source rows as CSV.
+
+## Work with your own papers
+
+### Deep Research
+
+Each conversation has its own PDFs, search index, messages and tasks. Group related conversations in a project to share research background while keeping their papers separate.
+
+| In the chat | What you get |
+| --- | --- |
+| `/lookup CoLA BERT` | Rows in the CoLA column filtered by method name, with links to the PDF. |
+| `/compare` | A table of methods, datasets and results. Edit the columns and export to CSV, Markdown or LaTeX. |
+| `/report Pretraining objectives and evaluation splits` | A report on the selected papers with numbered references and Markdown export. |
+
+Without a model, the workspace shows matching excerpts. For generated answers and reports, add an OpenAI-compatible model under **设置 → 对话模型** (Settings → Chat models). You can then ask questions with or without attachments.
+
+If you use a **remote model**, the provider may receive your questions, relevant excerpts, project background and recent conversation history. Check [model settings and storage](docs/configuration.md) before using private documents.
+
+### Paper Reader
+
+Open **论文阅读器** to read from a separate library. Select a passage to attach a note, ask about the open paper, or translate between English and Chinese. Translation runs on the device. It requires a compatible browser and may prompt you to download a language pack.
+
+![A note attached to a highlighted passage in the BERT abstract](docs/screenshots/reader.png)
+
+## Benchmarks
+
+**Finding the page and finding the score are different tasks.** On 60 GLUE lookups across five papers, keyword search returned the right page every time. The retrieved excerpts contained the target number in only 12 cases. The table extractor uses the positions of headers, row labels and values in the PDF to locate candidates.
+
+| Table lookup outcome | Cases |
+| --- | ---: |
+| One candidate with the correct page, table and value | 56 |
+| Multiple candidates, including the labelled result | 4 |
+| No match or a single incorrect match | 0 |
+
+All four ambiguous cases came from DeBERTa. The authors reported the same scores in Table 1 and again in Table 12 of the appendix. Both locations appear in the results. This small development set covers text-based PDFs. Scans, merged headers and tables split across pages still need manual review.
+
+[Evaluation method](docs/benchmarks/evidence.md) · [Labels](docs/benchmarks/glue-tables.json) · [All 60 results](docs/benchmarks/evidence-run.json)
+
+<details>
+<summary><strong>Retrieval latency and reproduction steps</strong></summary>
+
+We indexed 842 passages in SQLite FTS5 and ran 60 single-paper queries ten times per configuration. All three returned the same top six passages in the same order for every query.
+
+| Retrieval plan | Median | P95 |
 | --- | ---: | ---: |
-| Original BM25 with document filter | 0.705 ms | 0.934 ms |
-| BM25 restricted to the paper's row range, cache miss | 0.573 ms | 0.769 ms |
+| BM25 with document ID filter | 0.705 ms | 0.934 ms |
+| BM25 limited to the paper’s index range, cache miss | 0.573 ms | 0.769 ms |
 | Immediate repeat, cache hit | 0.062 ms | 0.092 ms |
 
-Timings exclude PDF parsing, indexing, HTTP and model inference. [Method and environment](docs/benchmarks/README.md) · [Search results](docs/benchmarks/search-run.json) · [Per-case table results](docs/benchmarks/evidence-run.json)
+These timings cover local retrieval only. PDF parsing, indexing, HTTP and model inference are excluded.
 
 ```bash
 python scripts/benchmark_evidence.py --download
 python scripts/benchmark_search.py
 ```
 
-The first command downloads five PDFs into `artifacts/papers/` and verifies their hashes. Both scripts write under `artifacts/`, outside your library.
+The first command downloads and verifies five public PDFs. Both scripts write to `artifacts/` outside the paper library. Neither calls a model.
+
+[Environment and methodology](docs/benchmarks/README.md) · [Timing data](docs/benchmarks/search-run.json)
+
+</details>
 
 ## Development
 
-The Python server serves the desktop UI from `web/`. React and TypeScript sources for research and reading live in `frontend/projects/`. Use Node.js 24.15+ on the 24.x line to rebuild them.
+The Python server loads the bundled UI from [web/](web/). The React and TypeScript sources for both workspaces live in [frontend/projects/](frontend/projects/). To rebuild and test, use a [supported Node.js version](package.json) and run the following in the activated Python environment.
 
 ```bash
 python -m pip install -e ".[dev]"
@@ -73,4 +125,4 @@ npm test
 python -m pytest -q
 ```
 
-[Architecture](docs/architecture.md) · [Retrieval and routing](docs/methods.md) · [Benchmark details](docs/benchmarks/evidence.md) · [Contribution notes](docs/development.md)
+[Development guide](docs/development.md) · [Architecture](docs/architecture.md) · [Retrieval and routing](docs/methods.md) · [Configuration](docs/configuration.md)
