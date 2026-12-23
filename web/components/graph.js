@@ -9,7 +9,7 @@ export const nodes = [
 ];
 export function mountGraph(
   root,
-  { architecture = false, onSelect = () => {} } = {},
+  { onSelect = () => {} } = {},
 ) {
   root.replaceChildren();
   for (const [index, [id, title, label, glyph]] of nodes.entries()) {
@@ -20,39 +20,13 @@ export function mountGraph(
       edge.setAttribute("aria-hidden", "true");
       root.append(edge);
     }
-    const node = document.createElement(architecture ? "div" : "button");
+    const node = document.createElement("button");
     node.className = "flow-node";
     node.dataset.node = id;
-    node.innerHTML = `${icon(glyph)}<span>${title}<small>${label}</small></span>${architecture ? "" : '<span class="node-status">—</span>'}`;
-    if (!architecture) {
-      node.type = "button";
-      node.addEventListener("click", () => onSelect(id));
-    }
+    node.innerHTML = `${icon(glyph)}<span>${title}<small>${label}</small></span><span class="node-status">—</span>`;
+    node.type = "button";
+    node.addEventListener("click", () => onSelect(id));
     root.append(node);
-  }
-  if (architecture) {
-    root.classList.add("react-demo");
-    root.setAttribute("role", "img");
-    root.setAttribute("aria-label", "ReAct 流程演示：用户提问、模型路由、思考、工具调用，观察结果后回到思考，最后生成回答。循环播放。");
-    root.querySelector('[data-node="query"] span').innerHTML = "用户提问<small>User query</small>";
-    root.querySelector('[data-node="router"] span').innerHTML = "模型路由<small>Simple / Complex</small>";
-    root.querySelector('[data-node="llm"] span').innerHTML = "思考<small>Thought · Reasoning</small>";
-    root.querySelector('[data-node="tools"] span').innerHTML = "工具调用<small>Action · Observation</small>";
-    root.querySelector('[data-node="answer"] span').innerHTML = "生成回答<small>Final response</small>";
-    const loop = document.createElement("div");
-    loop.className = "react-return";
-    loop.setAttribute("aria-hidden", "true");
-    loop.innerHTML = '<svg viewBox="0 0 100 48" preserveAspectRatio="none"><path class="react-return-track" d="M100 0V25Q100 36 89 36H11Q0 36 0 25V0"/><path class="react-return-flow" pathLength="100" d="M100 0V25Q100 36 89 36H11Q0 36 0 25V0"/></svg><span>观察结果 → 继续思考</span>';
-    root.append(loop);
-    if (typeof IntersectionObserver === "function") {
-      const observer = new IntersectionObserver(([entry]) => {
-        root.classList.toggle("demo-running", entry.isIntersecting);
-      }, { threshold: 0.15 });
-      observer.observe(root);
-    } else {
-      root.classList.add("demo-running");
-    }
-    return () => {};
   }
   return (status, events = []) => {
     const state = graphState(status, events);

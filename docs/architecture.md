@@ -4,7 +4,13 @@
 
 ```mermaid
 flowchart LR
-    UI[Web / CLI] --> Runtime[Agent Runtime]
+    UI[桌面网页] --> Projects[论文工作台 API]
+    Projects --> Store[独立对话目录 / 阅读器]
+    Store --> FTS[SQLite FTS5]
+    Store --> PDF[PDF 原表定位]
+    Projects --> Answer[研究问答 / 引用核对]
+    Answer --> LLM
+    UI --> Runtime[通用 Agent Runtime]
     Runtime --> Router[Model Router]
     Runtime --> Context[Context Assembly]
     Context --> LLM[Streaming LLM Client]
@@ -40,12 +46,17 @@ Web 提供研究工作台、知识库、设置与项目介绍。执行详情随�
 | `tools/` | 工具 schema、注册、执行、检索/计算/总结/上下文恢复 |
 | `retrievers/` | 多路检索、结果格式化、缓存与相邻片段索引 |
 | `routing/` / `semantic_router/` | 当前使用的本地模型路由；不是两个可随意删除的重复模块 |
-| `ingest/` | PDF 提取、清洗、切分、CLI 建库及受限 Web 上传 |
+| `ingest/` | PDF 提取、清洗、切分、批量建库及受限 Web 上传 |
 | `model_settings.py` | 本机模型配置、操作 nonce、原子私有保存与新任务配置快照 |
 | `web_app.py` / `web_runtime.py` | HTTP 路由、会话注册、任务线程和 SSE 状态窗口 |
 
-现有根入口保留，避免破坏 `python main.py`、`python web_app.py` 和已有导入路径。
-未为了目录外观引入新的服务层、框架或全仓 `src/` 迁移。
+## 论文检索
+
+网页从 `web_app.py` 启动。研究问答通过 `project_api.py` 进入 `research/conversation.py`，结合对话范围、历史和问题选择直接回答或检索。查表任务通过 `research/jobs.py` 调用 `research/tables.py`，按 PDF 文字坐标还原表头、行名和数值框。
+
+`research/search.py` 在上传时将每篇论文的片段连续写入 FTS5，并记录行号区间。单篇查询在区间内排序，同时校验论文 ID。多篇查询优先覆盖每篇的最好结果，再覆盖不同页。若候选窗口已满但仍缺少论文，只补查尚未出现的论文，直到覆盖足够的论文或没有更多匹配。
+
+进程内最多缓存 128 组排序位置。缓存键包含目录、文本快照、索引文件版本、论文范围、查询词和返回预算。旧快照遇到替换后的索引会使用自身片段做内存检索。首次启动自动重建缺失或版本不符的索引，原 PDF 保持不变。
 
 ## Runtime 的安全边界
 
@@ -75,15 +86,15 @@ SSE 支持游标、重连和有界缓冲缺口标记；累计内容快照用于�
 - `web/workspace.js`：导航、Inspector、知识库浏览、命令面板与设置。
 - `web/lib/`：API、Markdown、SSE、run-scoped 状态投影、流式 DOM 更新。
 - `web/components/`：图标、拓扑、上下文面板、实时调试指标、图表与动效。
-- `web/tokens.css`：Geist 字体与 Clarity Light 语义 Design Tokens。`styles.css`、`console.css` 保留结构和组件基线，`clarity.css` 实现新 Stitch 模板的页面布局、配色和响应式适配。
+- `web/tokens.css`、`web/studio.css` 等样式文件定义桌面布局、字体和动画。
 - `frontend/charts.js`：官方 ECharts 的按需源码入口；`scripts/build-console.mjs` 生成可直接服务的静态产物。
 
-当前规模使用原生 ES Modules 与 DOM。没有引入 React/TS/Vite/Zustand，也没有框架迁移所需的状态双写。
+工作台外壳使用原生 ES Modules 与 DOM，深度研究和论文阅读器使用 React 与 TypeScript。
 消息流在原节点上更新，避免整段对话重建引起闪烁。动效偏好保存在浏览器本地，界面固定为浅色。
 
 ## 视觉资源与来源
 
-当前使用用户提供的 `logo.png`，Web 副本由构建脚本同步。字体为官方 Geist Sans / Mono；
+网页使用 `web/assets/orbit.svg`、Canvas 轨道动画以及 Geist Sans、Geist Mono 和 Newsreader 字体。
 图表使用 ECharts Line + Grid + Tooltip + SVGRenderer，延迟加载，不使用演示数据。
 
 参考 [Geist 色彩](https://vercel.com/geist/colors)、[字体层级](https://vercel.com/geist/typography)、
@@ -91,7 +102,6 @@ SSE 支持游标、重连和有界缓冲缺口标记；累计内容快照用于�
 及 [ECharts 模块导入文档](https://echarts.apache.org/handbook/en/basics/import/)。
 没有声称接入 shadcn/ReUI 的 React 组件，或逐像素还原上述产品。
 
-`design-reference/` 仅保留当前使用的 Stitch 设计参考，不作为运行时代码；当前样式和页面以 `web/` 为准。
 第三方字体、图表与公式资源的 LICENSE / NOTICE 保留在各自资源目录。
 
 ## 当前限制
@@ -99,19 +109,5 @@ SSE 支持游标、重连和有界缓冲缺口标记；累计内容快照用于�
 没有账号、权限租户、分布式任务队列或进程间建库锁；默认只监听本机。
 Trace API 不等于访问控制，浏览器本地会话保存也不等于服务端用户数据隔离。
 Python HTTP 服务、JSON 知识库和进程内注册表适合当前私有工作台范围，不应被描述为公共多租户部署架构。
-
-
-### 当前 Stitch 模板映射
-
-视觉参考保存在 `design-reference/stitch_research_copilot_agent_design_system/`，原始文件保持完整。
-
-- Workspace Empty / Active → 同一研究工作台的空白与真实流式回答状态。空白页插图从模板内嵌图片提取为本地资源。
-- Agent Inspector → 回答下方默认折叠的执行详情，沿用实时事件与预算指标。
-- Knowledge Base Reader → 全宽文档集合，展示论文标题与页数，提供导入、筛选和删除操作。
-- PDF Import → 原生 dialog 与文件选择器，调用现有上传接口，成功后刷新文档集合。
-- Settings → 参考 [CC Switch 官方界面](https://github.com/farion1231/cc-switch/tree/main/assets/screenshots) 的连接列表与独立编辑视图，保留四个现有模型档位、自动路由、密钥掩码、本机保存、预算和外观设置。此处仅借鉴布局与交互，未引入 CC Switch 的代码、品牌资源或运行时依赖。
-- About → 项目介绍与静态架构图，采用新模板的字体、留白和表面层级。
-
-界面统一使用浅色主题，自动清除历史深色偏好。模板中的示例论文、运行数字和响应内容不进入产品数据。
 
 模型密钥查看通过独立的 `POST /api/settings/models/reveal` 完成，要求本机请求、同源 Host/Origin、自定义请求头、有效一次性 nonce 及配置版本，响应禁止缓存。普通模型配置响应仍只包含掩码；前端只在用户点击眼睛按钮时获取原值，不写入浏览器持久化存储，退出编辑时遮蔽，退出设置时清空，并丢弃晚到的查看响应。

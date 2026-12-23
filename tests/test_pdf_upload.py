@@ -8,8 +8,8 @@ from pypdf import PdfWriter
 from pypdf.generic import DictionaryObject, NameObject, DecodedStreamObject
 
 import web_app
-from ingest.web_import import import_uploaded_pdf
-from test_web_app import http_server, _get
+from ingest.web_import import import_uploaded_pdf, MAX_PDF_BYTES
+from test_web_app import _get
 from retrievers.loader import load_knowledge_base
 
 
@@ -95,7 +95,7 @@ def test_http_rejects_cross_origin_and_oversized_upload(http_server):
         (
             {
                 "Content-Type": "application/pdf",
-                "Content-Length": str(21 * 1024 * 1024),
+                "Content-Length": str(MAX_PDF_BYTES + 1),
             },
             413,
         ),
@@ -114,21 +114,29 @@ def test_delete_document_removes_upload_and_refreshes_index(tmp_path):
     from ingest.web_import import delete_document
 
     path = tmp_path / "kb.json"
-    first = import_uploaded_pdf(pdf_bytes("First paper unique evidence."), "first.pdf", path)
+    first = import_uploaded_pdf(
+        pdf_bytes("First paper unique evidence."), "first.pdf", path
+    )
     second = import_uploaded_pdf(pdf_bytes("Second paper remains."), "second.pdf", path)
     source = Path(load_knowledge_base(path)[0]["source_path"])
     result = delete_document(first["document"], path)
     assert result["deleted_chunks"] > 0
     assert not source.exists()
-    assert {item["doc_id"] for item in load_knowledge_base(path)} == {second["document"]}
+    assert {item["doc_id"] for item in load_knowledge_base(path)} == {
+        second["document"]
+    }
     with pytest.raises(FileNotFoundError):
         delete_document(first["document"], path)
     delete_document(second["document"], path)
     assert load_knowledge_base(path) == []
-    assert not import_uploaded_pdf(pdf_bytes("First paper unique evidence."), "again.pdf", path)["deduplicated"]
+    assert not import_uploaded_pdf(
+        pdf_bytes("First paper unique evidence."), "again.pdf", path
+    )["deduplicated"]
 
 
-def test_delete_document_preserves_external_sources_and_failed_write(tmp_path, monkeypatch):
+def test_delete_document_preserves_external_sources_and_failed_write(
+    tmp_path, monkeypatch
+):
     import ingest.web_import as module
     from ingest.builder import save_knowledge_base
 
@@ -138,8 +146,10 @@ def test_delete_document_preserves_external_sources_and_failed_write(tmp_path, m
     save_knowledge_base([{"doc_id": "legacy", "source_path": str(original)}], path)
     before = path.read_bytes()
     with monkeypatch.context() as patch:
+
         def fail(*args):
             raise OSError("disk full")
+
         patch.setattr(module, "save_knowledge_base", fail)
         with pytest.raises(OSError):
             module.delete_document("legacy", path)
@@ -148,17 +158,134 @@ def test_delete_document_preserves_external_sources_and_failed_write(tmp_path, m
     assert original.exists()
 
 
-def test_http_delete_updates_browse_and_rejects_cross_origin(http_server, tmp_path, monkeypatch):
+def test_http_delete_updates_browse_and_rejects_cross_origin(
+    http_server, tmp_path, monkeypatch
+):
     path = tmp_path / "kb.json"
     monkeypatch.setattr(web_app, "KNOWLEDGE_BASE_PATH", str(path))
     result = import_uploaded_pdf(pdf_bytes(), "paper.pdf", path)
     url = urlparse(http_server)
-    for origin, expected in [("http://evil.invalid", 403), (http_server, 200), (http_server, 404)]:
+    for origin, expected in [
+        ("http://evil.invalid", 403),
+        (http_server, 200),
+        (http_server, 404),
+    ]:
         conn = HTTPConnection(url.hostname, url.port, timeout=5)
-        conn.request("POST", "/api/kb/delete", body=json.dumps({"doc_id": result["document"]}),
-                     headers={"Content-Type": "application/json", "Origin": origin})
+        conn.request(
+            "POST",
+            "/api/kb/delete",
+            body=json.dumps({"doc_id": result["document"]}),
+            headers={"Content-Type": "application/json", "Origin": origin},
+        )
         response = conn.getresponse()
         response.read()
         assert response.status == expected
         conn.close()
     assert load_knowledge_base(path) == []
+
+
+def test_async_import_progress_and_project_attachment(
+    http_server, monkeypatch, tmp_path
+):
+    from threading import Event
+    from time import monotonic, sleep
+
+    from ingest import web_import
+    from ingest.import_jobs import ImportQueue
+    from project_api import create_api
+    from test_web_app import _post_json
+
+    path = tmp_path / "kb.json"
+    monkeypatch.setattr(web_app, "KNOWLEDGE_BASE_PATH", path)
+    monkeypatch.setattr(web_app, "IMPORT_QUEUE", ImportQueue(capacity=1))
+    api = create_api(
+        tmp_path / "projects.sqlite3", lambda: path, web_app.MODEL_SETTINGS
+    )
+    monkeypatch.setattr(web_app, "PROJECT_API", api)
+    _, project = _post_json(
+        http_server, "/api/v1/projects", {"name": "Selected papers"}
+    )
+    _, limits = _get(http_server, "/api/kb/imports")
+    assert limits == {"maxBytes": MAX_PDF_BYTES, "maxPages": web_import.MAX_PDF_PAGES}
+
+    started, release = Event(), Event()
+    extract = web_import._extract_page_text
+
+    def pause(page):
+        started.set()
+        assert release.wait(10)
+        return extract(page)
+
+    monkeypatch.setattr(web_import, "_extract_page_text", pause)
+    url = urlparse(http_server)
+
+    def submit():
+        conn = HTTPConnection(url.hostname, url.port, timeout=3)
+        try:
+            conn.request(
+                "POST",
+                "/api/kb/imports?filename=study.pdf&project=" + project["id"],
+                body=pdf_bytes(),
+                headers={"Content-Type": "application/pdf"},
+            )
+            response = conn.getresponse()
+            return response.status, json.loads(response.read())
+        finally:
+            conn.close()
+
+    try:
+        status, job = submit()
+        assert status == 202 and started.wait(3)
+        endpoint = "/api/kb/imports/" + job["id"]
+        _, snapshot = _get(http_server, endpoint)
+        assert snapshot["status"] == "parsing" and snapshot["page"] == 0
+        assert _get(http_server, "/api/health")[1]["ok"]
+        assert submit()[0] == 409
+    finally:
+        release.set()
+    deadline = monotonic() + 5
+    while monotonic() < deadline:
+        _, snapshot = _get(http_server, endpoint)
+        if snapshot["status"] in ("done", "failed"):
+            break
+        sleep(0.02)
+    assert snapshot["status"] == "done"
+    assert snapshot["pages"] == snapshot["page"] == 1
+    _, state = _get(http_server, "/api/v1/projects?project=" + project["id"])
+    assert state["docs"] == [snapshot["result"]["document"]]
+    doc = state["docs"][0]
+    assert not path.exists()
+    assert not _get(http_server, "/api/v1/projects?project=library")[1]["docs"]
+    private = api.state.papers.path(project["id"])
+    assert private.parent.name == project["id"]
+    assert load_knowledge_base(private)[0]["doc_id"] == doc
+    assert api.state.pdf(project["id"], doc).read_bytes() == pdf_bytes()
+    assert api.state.pdf("library", doc) is None
+    for pid, expected in [(project["id"], 200), ("library", 404), ("0" * 32, 404)]:
+        conn = HTTPConnection(url.hostname, url.port, timeout=3)
+        conn.request("GET", "/api/v1/pdf?doc=" + doc + "&project=" + pid)
+        response = conn.getresponse()
+        assert response.status == expected
+        response.read()
+        conn.close()
+    assert not list((tmp_path / "uploads").glob(".pending-*"))
+
+
+def test_configured_limits_reject_excess_pages_and_truncated_uploads(
+    tmp_path, monkeypatch
+):
+    from ingest import web_import
+
+    path = tmp_path / "kb.json"
+    monkeypatch.setattr(web_import, "MAX_PDF_PAGES", 1)
+    writer = PdfWriter()
+    for _ in range(2):
+        writer.add_blank_page(width=100, height=100)
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    with pytest.raises(ValueError, match="1 页"):
+        import_uploaded_pdf(buffer.getvalue(), "too-many.pdf", path)
+    with pytest.raises(ValueError, match="上传未完成"):
+        web_import.stage_pdf(io.BytesIO(b"%PDF-1.7"), 100, path)
+    assert not path.exists()
+    assert not list((tmp_path / "uploads").iterdir())

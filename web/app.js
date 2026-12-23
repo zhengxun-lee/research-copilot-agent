@@ -1,10 +1,14 @@
+import { mountImports } from "./lib/imports.js";
 import { updateStreamArticle } from "./lib/stream-dom.js";
 import { applyStreamSnapshot } from "./lib/stream-state.js";
 import { LiveRuntime } from "./lib/live-stream.js";
 import { fetchJson, ApiError } from "./lib/api.js";
-import { escapeHtml, renderMarkdown } from "./lib/markdown.js";
+import { renderMarkdown } from "./lib/markdown.js";
 import { mountWorkspace } from "./workspace.js";
-import { renderExecutionTimeline, executionEventNames } from "./lib/execution-timeline.js";
+import {
+  renderExecutionTimeline,
+  executionEventNames,
+} from "./lib/execution-timeline.js";
 const STORAGE_KEY = "research-copilot-web-state";
 const STORAGE_VERSION = 1;
 const MAX_SESSIONS = 30;
@@ -19,18 +23,12 @@ const messagesEl = document.querySelector("#messages");
 const chatForm = document.querySelector("#chatForm");
 const input = document.querySelector("#messageInput");
 const sendButton = document.querySelector("#sendButton");
-const newChatButton = document.querySelector("#newChatButton");
 const menuButton = document.querySelector("#menuButton");
-const shortcutHint = document.querySelector(".shortcut-hint");
 
 let state = loadState();
 let isSending = false;
 let lastRenderedSessionId = null;
 const feedbackTimers = new WeakMap();
-
-if (shortcutHint) {
-  shortcutHint.textContent = IS_MAC ? "⌘K" : "Ctrl K";
-}
 
 function createLocalId() {
   if (globalThis.crypto?.randomUUID) {
@@ -96,13 +94,16 @@ function normalizeMessage(message) {
       model: message.execution.model,
       error: message.execution.error,
       budget: message.execution.budget,
-      events: (message.execution.events || []).filter((event) => executionEventNames.has(event.name)).slice(-160).map((event) => ({
-        event_id: event.event_id,
-        name: event.name,
-        timestamp: event.timestamp,
-        state: event.state,
-        data: event.data,
-      })),
+      events: (message.execution.events || [])
+        .filter((event) => executionEventNames.has(event.name))
+        .slice(-160)
+        .map((event) => ({
+          event_id: event.event_id,
+          name: event.name,
+          timestamp: event.timestamp,
+          state: event.state,
+          data: event.data,
+        })),
     };
   }
   return normalized;
@@ -307,14 +308,15 @@ function setActiveSession(sessionId) {
 }
 
 function startNewChat() {
-  const emptySession = state.sessions.find((session) => !session.messages.length);
+  const emptySession = state.sessions.find(
+    (session) => !session.messages.length,
+  );
   const session = emptySession || createLocalSession();
   if (!emptySession) state.sessions.unshift(session);
   state.activeSessionId = session.id;
   pruneSessionsInMemory();
   saveState();
   render();
-  if (matchMedia("(max-width:720px)").matches) setSidebarOpen(false);
   input.focus();
 }
 
@@ -398,6 +400,7 @@ function renderSessions() {
   const fragment = document.createDocumentFragment();
   for (const session of state.sessions) {
     const row = document.createElement("div");
+    row.hidden = !session.messages.length;
     row.className = `session-row${session.id === state.activeSessionId ? " active" : ""}`;
 
     const button = document.createElement("button");
@@ -409,8 +412,7 @@ function renderSessions() {
     button.title = session.title;
     button.addEventListener("click", () => {
       setActiveSession(session.id);
-      location.hash = "workspace";
-      if (matchMedia("(max-width:720px)").matches) setSidebarOpen(false);
+      location.hash = "chat";
     });
 
     const icon = document.createElement("span");
@@ -467,13 +469,17 @@ function renderMessages() {
   document.getElementById("inspectorParking").append(inspector);
   const session = getActiveSession();
   const sessionChanged = lastRenderedSessionId !== session.id;
+  document
+    .querySelector(".chat-pane")
+    .classList.toggle("is-empty", !session.messages.length);
   const distanceFromBottom =
     messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight;
   const shouldStickToBottom =
     sessionChanged || distanceFromBottom < AUTO_SCROLL_THRESHOLD;
 
   if (!session.messages.length) {
-    messagesEl.replaceChildren(renderEmptyState());
+    if (!messagesEl.querySelector(".empty-state"))
+      messagesEl.replaceChildren(renderEmptyState());
     lastRenderedSessionId = session.id;
     return;
   }
@@ -543,29 +549,35 @@ function renderEmptyState() {
   const wrapper = document.createElement("div");
   wrapper.className = "empty-state";
 
-  const heading = document.createElement("h1");
-  const art = document.createElement("img");
-  art.className = "research-optics";
-  art.src = "/assets/research-optics.png";
-  art.alt = "";
-  art.width = 1376;
-  art.height = 768;
-  wrapper.append(art);
-  heading.textContent = "从一个研究问题开始";
+  wrapper.innerHTML = `
+    <h1>想从哪里开始？</h1>`;
+  return wrapper;
+}
+
+function mountSuggestions() {
+  const prompts = [
+    ["检索文献", "检索本地论文中关于注意力机制的证据，标明论文标题与页码。"],
+    [
+      "对比方法",
+      "比较 ReAct 与 Plan-and-Execute 的核心机制、优缺点和适用场景。",
+    ],
+    [
+      "精读论文",
+      "从论文库中选取一篇论文，梳理它的研究问题、方法、实验和局限。",
+    ],
+    [
+      "分析实验",
+      "检索论文库中的实验结果，整理数据集、评测指标和基线，并指出比较时需要注意的条件。",
+    ],
+  ];
   const grid = document.createElement("div");
   grid.className = "prompt-grid";
-  const prompts = [
-    "检索本地论文中关于注意力机制的证据",
-    "比较 ReAct 与 Plan-and-Execute 的设计",
-    "总结知识库中一篇论文的方法与局限",
-    "计算 (2^10 + 512) / 3",
-  ];
-
-  for (const prompt of prompts) {
+  for (const [label, prompt] of prompts) {
     const button = document.createElement("button");
     button.className = "prompt-chip";
     button.type = "button";
-    button.innerHTML = `<span class="prompt-icon">${["⌕", "◇", "▤", "ƒ"][prompts.indexOf(prompt)]}</span><span>${escapeHtml(prompt)}</span>`;
+    button.append(label);
+    button.title = prompt;
     button.addEventListener("click", () => {
       input.value = prompt;
       autoResizeInput();
@@ -574,8 +586,7 @@ function renderEmptyState() {
     grid.append(button);
   }
 
-  wrapper.append(heading, grid);
-  return wrapper;
+  chatForm.after(grid);
 }
 
 function renderMessage(message, options = {}) {
@@ -641,7 +652,8 @@ function renderMessage(message, options = {}) {
     message.role === "user" ? "Researcher" : "Research Copilot";
   body.prepend(author);
   if (message.role === "assistant")
-    avatar.innerHTML = '<img src="/assets/logo.png" alt="">';
+    avatar.innerHTML =
+      '<img class="orbit-mark" src="/assets/orbit.svg" alt="" />';
   article.append(avatar, body);
   return article;
 }
@@ -837,27 +849,11 @@ async function sendMessage(message) {
   }
 }
 
-async function loadKnowledgeBaseStatus() {
-  try {
-    const stats = await fetchJson("/api/kb/stats", {
-      timeoutMs: QUICK_REQUEST_TIMEOUT_MS,
-    });
-    document.dispatchEvent(
-      new CustomEvent("research:knowledge", { detail: stats }),
-    );
-  } catch (_error) {
-    console.warn("无法读取知识库状态", _error);
-  }
-}
-
 function setSidebarOpen(isOpen) {
-  if (matchMedia("(min-width:721px)").matches) {
-    document.body.classList.toggle("nav-collapsed", !isOpen);
-  }
-  document.body.classList.toggle("sidebar-open", isOpen);
-  const visible = isOpen;
-  menuButton.setAttribute("aria-expanded", String(visible));
-  menuButton.title = visible ? "收起导航" : "展开导航";
+  document.body.classList.toggle("nav-collapsed", !isOpen);
+  document.getElementById("sessionPanel").inert = !isOpen;
+  menuButton.setAttribute("aria-expanded", String(isOpen));
+  menuButton.title = isOpen ? "收起导航" : "展开导航";
   menuButton.setAttribute("aria-label", menuButton.title);
 }
 
@@ -886,21 +882,8 @@ input.addEventListener("keydown", (event) => {
   }
 });
 
-newChatButton.addEventListener("click", startNewChat);
 menuButton.addEventListener("click", () => {
-  setSidebarOpen(!document.body.classList.contains("sidebar-open"));
-});
-
-document.addEventListener("click", (event) => {
-  if (matchMedia("(min-width:721px)").matches) return;
-  if (!document.body.classList.contains("sidebar-open")) {
-    return;
-  }
-  const sidebar = document.querySelector(".sidebar");
-  if (sidebar.contains(event.target) || menuButton.contains(event.target)) {
-    return;
-  }
-  setSidebarOpen(false);
+  setSidebarOpen(document.body.classList.contains("nav-collapsed"));
 });
 
 function isShortcut(event, key) {
@@ -911,23 +894,26 @@ function isShortcut(event, key) {
 }
 
 document.addEventListener("keydown", (event) => {
-  // Cmd/Ctrl+/ → toggle sidebar (focus the input after opening).
+  // Cmd/Ctrl+/ → toggle sidebar.
   if (isShortcut(event, "/")) {
     event.preventDefault();
-    const willOpen = !document.body.classList.contains("sidebar-open");
+    if (document.body.classList.contains("landing-mode")) {
+      location.hash = "workspace";
+      return;
+    }
+    const willOpen = document.body.classList.contains("nav-collapsed");
     setSidebarOpen(willOpen);
     if (willOpen) {
-      // Focus the first session button for keyboard navigation.
-      const firstSession = sessionList.querySelector(".session-item");
-      firstSession?.focus();
+      document.querySelector("#sessionPanel [aria-current=page]")?.focus();
     } else {
-      input.focus();
+      document.getElementById("menuButton").focus();
     }
     return;
   }
   // Cmd/Ctrl+Shift+C → copy last assistant answer to clipboard.
   const metaKey = IS_MAC ? event.metaKey : event.ctrlKey;
   if (
+    location.hash === "#chat" &&
     metaKey &&
     event.shiftKey &&
     !event.altKey &&
@@ -948,15 +934,6 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (event.key === "Escape") {
-    if (
-      document.body.classList.contains("sidebar-open") &&
-      (matchMedia("(max-width:720px)").matches ||
-        document.body.classList.contains("landing-mode"))
-    ) {
-      setSidebarOpen(false);
-      menuButton.focus();
-      return;
-    }
     // Esc while focus is in the textarea clears it (preserves focus).
     if (document.activeElement === input && input.value) {
       event.preventDefault();
@@ -985,8 +962,8 @@ function showToast(text) {
   );
 }
 
+mountSuggestions();
 render();
-loadKnowledgeBaseStatus();
 
 // Inspector reads only server runtime events; no demonstration or synthetic data.
 const liveRuntime = new LiveRuntime((sessionId, status) => {
@@ -1011,7 +988,7 @@ function inspectorBudget() {
   const budget = {};
   const form = document.getElementById("budgetForm");
   if (!form.checkValidity()) {
-    location.hash = "settings";
+    location.hash = "settings/budget";
     document.dispatchEvent(new CustomEvent("research:edit-budget"));
     requestAnimationFrame(() => form.reportValidity());
     throw new Error("请检查预算输入");
@@ -1024,7 +1001,7 @@ function inspectorBudget() {
     (!(budget.input_price_per_million > 0) ||
       !(budget.output_price_per_million > 0))
   ) {
-    location.hash = "settings";
+    location.hash = "settings/budget";
     document.dispatchEvent(new CustomEvent("research:edit-budget"));
     throw new Error("费用上限需要正数输入与输出单价");
   }
@@ -1086,6 +1063,7 @@ function showInspector(status) {
     exhausted: "已达到预算上限",
   };
   const bar = document.getElementById("taskStatusBar");
+  bar.classList.toggle("in-progress", Boolean(status.running));
   bar.hidden = !status.run_id && status.state === "idle";
   document.getElementById("taskStatusText").textContent =
     (stateLabels[status.state] ||
@@ -1102,7 +1080,8 @@ function showInspector(status) {
       (previous?.events || []).map((event) => [event.event_id, event]),
     );
     for (const event of status.events || []) {
-      if (executionEventNames.has(event.name)) events.set(event.event_id, event);
+      if (executionEventNames.has(event.name))
+        events.set(event.event_id, event);
     }
     answer.execution = {
       run_id: status.run_id,
@@ -1229,7 +1208,9 @@ async function runInspectorTask(message, session) {
         runtime_error: ["failed", "exhausted"].includes(status.state),
         incomplete:
           ["failed", "exhausted", "cancelled"].includes(status.state) &&
-          Boolean(status.partial_output?.content || status.partial_output?.reasoning),
+          Boolean(
+            status.partial_output?.content || status.partial_output?.reasoning,
+          ),
       };
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -1328,86 +1309,11 @@ setInterval(async () => {
   }
 }, 600);
 
-// Real local ingestion; sequential uploads keep memory and KB writes bounded.
-const importDialog = document.getElementById("pdfImportDialog");
-document.getElementById("openPdfImport").onclick = () =>
-  importDialog.showModal();
-for (const id of ["closePdfImport", "cancelPdfImport"]) {
-  document.getElementById(id).onclick = () => importDialog.close();
-}
-const pdfUpload = document.getElementById("pdfUpload");
-const uploadLabel = document.getElementById("pdfUploadLabel");
-pdfUpload?.addEventListener("change", async () => {
-  const files = [...pdfUpload.files];
-  importDialog.close();
-  pdfUpload.disabled = true;
-  uploadLabel.setAttribute("aria-disabled", "true");
-  uploadLabel.setAttribute("aria-busy", "true");
-  uploadLabel.querySelector(".upload-button-text").textContent = "正在导入…";
-  const list = document.getElementById("importResults");
-  try {
-    for (const file of files) {
-      const row = document.createElement("li");
-      list.prepend(row);
-      while (list.children.length > 30) list.lastChild.remove();
-      row.textContent = `${file.name} · 正在上传并提取文字…`;
-      try {
-        if (file.size > 20 * 1024 * 1024)
-          throw new Error("文件超过 20 MiB，请拆分后上传。");
-        const result = await fetchJson(
-          "/api/kb/import?filename=" + encodeURIComponent(file.name),
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/pdf" },
-            body: file,
-            timeoutMs: 180000,
-          },
-        );
-        row.remove();
-        await loadKnowledgeBaseStatus();
-      } catch (error) {
-        row.className = "import-error";
-        row.textContent = `${file.name} · ${error.message}${error.message.includes("超时") ? " 请检查文档列表后重试。" : ""}`;
-      }
-    }
-  } finally {
-    pdfUpload.value = "";
-    pdfUpload.disabled = false;
-    uploadLabel.removeAttribute("aria-disabled");
-    uploadLabel.removeAttribute("aria-busy");
-    uploadLabel.querySelector(".upload-button-text").textContent =
-      "选择论文 PDF";
-  }
-});
+mountImports();
 
 mountWorkspace({
   getSession: getActiveSession,
-  getSessions: () => state.sessions,
   newSession: startNewChat,
-  selectSession: setActiveSession,
-  prompt: (text) => {
-    input.value = text;
-    autoResizeInput();
-    input.focus();
-  },
-  send: (text) => sendMessage(text),
-  reloadKnowledge: loadKnowledgeBaseStatus,
-  openBranch: (data) => {
-    startNewChat();
-    const session = getActiveSession();
-    session.serverId = data.session_id;
-    session.runId = data.run_id;
-    session.title = `Debug branch · ${data.run_id.slice(0, 8)}`;
-    session.messages = (data.messages || [])
-      .filter((m) => ["user", "assistant"].includes(m.role) && m.content)
-      .map((m) => ({ role: m.role, content: m.content }));
-    saveState();
-    render();
-    location.hash = "workspace";
-    inspectorSessionId = data.session_id;
-    inspectorCursor = 0;
-    liveRuntime.follow(data.session_id);
-  },
+  setSidebarOpen,
   toast: showToast,
-  copy: copyToClipboard,
 });

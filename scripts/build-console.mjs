@@ -11,7 +11,14 @@ await build({
   legalComments: "eof",
 });
 for (const [from, to] of [
-  ["logo.png", "web/assets/logo.png"],
+  [
+    "node_modules/@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2",
+    "web/assets/fonts/newsreader.woff2",
+  ],
+  [
+    "node_modules/@fontsource-variable/newsreader/LICENSE",
+    "web/assets/fonts/newsreader-LICENSE.txt",
+  ],
   [
     "node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2",
     "web/assets/fonts/geist-sans.woff2",

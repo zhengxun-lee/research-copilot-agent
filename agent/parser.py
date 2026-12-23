@@ -15,14 +15,16 @@ def parse_tool_calls(message: Any) -> List[Dict[str, Any]]:
     for call in tool_calls:
         func = getattr(call, "function", None)
         if func is None:
-            result.append({
-                "id": getattr(call, "id", ""),
-                "type": getattr(call, "type", "function"),
-                "name": "unknown",
-                "raw_arguments": "{}",
-                "arguments": {},
-                "parse_error": "Tool call missing 'function' attribute — malformed response.",
-            })
+            result.append(
+                {
+                    "id": getattr(call, "id", ""),
+                    "type": getattr(call, "type", "function"),
+                    "name": "unknown",
+                    "raw_arguments": "{}",
+                    "arguments": {},
+                    "parse_error": "Tool call missing 'function' attribute — malformed response.",
+                }
+            )
             continue
         raw_args = func.arguments or "{}"
         parse_error = None
@@ -33,13 +35,15 @@ def parse_tool_calls(message: Any) -> List[Dict[str, Any]]:
         except json.JSONDecodeError as e:
             parse_error = f"JSON parse failed: {e}"
 
-        result.append({
-            "id": getattr(call, "id", ""),
-            "type": getattr(call, "type", "function"),
-            "name": getattr(func, "name", "unknown"),
-            "raw_arguments": raw_args,
-            "arguments": arguments,
-            "parse_error": parse_error,
-        })
+        result.append(
+            {
+                "id": getattr(call, "id", ""),
+                "type": getattr(call, "type", "function"),
+                "name": getattr(func, "name", "unknown"),
+                "raw_arguments": raw_args,
+                "arguments": arguments,
+                "parse_error": parse_error,
+            }
+        )
 
     return result

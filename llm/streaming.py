@@ -206,7 +206,7 @@ def aggregate(
             raise StreamInterrupted("Empty streamed tool batch", partial())
         tool_calls = []
         ids = set()
-        for index, item in sorted(calls.items()):
+        for _, item in sorted(calls.items()):
             if not item["id"] or item["id"] in ids or not item["name"]:
                 raise StreamInterrupted("Incomplete/duplicate tool identity", partial())
             ids.add(item["id"])

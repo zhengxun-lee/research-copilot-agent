@@ -1,11 +1,21 @@
 from __future__ import annotations
 
 import math
+from collections import Counter
 from typing import Optional
 
 from .base import BaseRetriever
 from .loader import load_knowledge_base
-from .utils import cosine_similarity, expand_with_synonyms, hash_token_index, hash_token_sign, safe_chunk_index, tokenize
+from .utils import (
+    cosine_similarity,
+    expand_with_synonyms,
+    hash_token_index,
+    hash_token_sign,
+    inverse_document_frequency,
+    matching_indices,
+    safe_chunk_index,
+    tokenize,
+)
 
 
 class SemanticHasherRetriever(BaseRetriever):
@@ -16,7 +26,6 @@ class SemanticHasherRetriever(BaseRetriever):
         self._indexed_items = None
         self._entries = []
         self._doc_count = 0
-        self._doc_freq = {}
         self._term_to_doc_indices = {}
         self._synonyms = {
             "rag": ["retrieval", "augmented", "generation", "检索增强生成"],
@@ -33,76 +42,61 @@ class SemanticHasherRetriever(BaseRetriever):
                 existing = self._synonyms.setdefault(key, [])
                 existing.extend(values)
 
-    def _tokenize(self, text: str) -> list[str]:
-        return tokenize(text)
-
-    def _expand_query_tokens(self, query_tokens: list[str]) -> list[str]:
-        return expand_with_synonyms(query_tokens, self._synonyms)
-
     def _ensure_index(self, knowledge_items: list[dict]):
         if knowledge_items is self._indexed_items:
             return
         entries = []
-        doc_freq = {}
         term_to_doc = {}
         for doc_index, item in enumerate(knowledge_items):
-            title_tokens = self._tokenize(str(item.get("title") or ""))
-            content_tokens = self._tokenize(str(item.get("content") or ""))
+            title_tokens = tokenize(str(item.get("title") or ""))
+            content_tokens = tokenize(str(item.get("content") or ""))
             weighted_tokens = title_tokens + title_tokens + content_tokens
             for term in set(weighted_tokens):
-                doc_freq[term] = doc_freq.get(term, 0) + 1
                 term_to_doc.setdefault(term, set()).add(doc_index)
-            entries.append({"item": item, "tokens": weighted_tokens, "vector": None})
+            entries.append({"item": item, "tokens": weighted_tokens})
         self._entries = entries
         self._doc_count = len(entries)
-        self._doc_freq = doc_freq
         self._term_to_doc_indices = term_to_doc
         for entry in self._entries:
-            entry["vector"] = self._to_sparse_vector(entry["tokens"])
+            tokens = entry.pop("tokens")
+            entry["token_count"] = len(tokens)
+            entry["vector"] = self._to_sparse_vector(tokens)
         self._indexed_items = knowledge_items
 
-    def _idf(self, term: str) -> float:
-        df = self._doc_freq.get(term, 0)
-        return math.log(1 + (self._doc_count - df + 0.5) / (df + 0.5))
-
     def _to_sparse_vector(self, tokens: list[str]) -> dict[int, float]:
-        freq = {}
-        for token in tokens:
-            freq[token] = freq.get(token, 0) + 1
         vector = {}
-        for token, count in freq.items():
+        for token, count in Counter(tokens).items():
             index = hash_token_index(token, self.dimensions)
-            weight = (1.0 + math.log(count)) * self._idf(token)
+            frequency = len(self._term_to_doc_indices.get(token, ()))
+            weight = (1.0 + math.log(count)) * inverse_document_frequency(self._doc_count, frequency)
             vector[index] = vector.get(index, 0.0) + hash_token_sign(token) * weight
         norm = math.sqrt(sum(v * v for v in vector.values()))
         if norm > 0:
-            for index in list(vector.keys()):
+            for index in vector:
                 vector[index] /= norm
         return vector
 
     MAX_FALLBACK_CANDIDATES = 200
 
     def _candidate_indices(self, query_tokens: list[str]) -> list[int]:
-        candidates = set()
-        for token in query_tokens:
-            candidates.update(self._term_to_doc_indices.get(token, ()))
+        candidates = matching_indices(self._term_to_doc_indices, query_tokens)
         if candidates:
             return sorted(candidates)
         if self._doc_count <= self.MAX_FALLBACK_CANDIDATES:
             return list(range(self._doc_count))
         return sorted(
             range(self._doc_count),
-            key=lambda i: len(self._entries[i]["tokens"]),
+            key=lambda i: self._entries[i]["token_count"],
             reverse=True,
         )[: self.MAX_FALLBACK_CANDIDATES]
 
     def search(self, query: str, top_k: int = 3) -> list[dict]:
         if top_k <= 0:
             return []
-        query_tokens = self._tokenize(query)
+        query_tokens = tokenize(query)
         if not query_tokens:
             return []
-        query_tokens = self._expand_query_tokens(query_tokens)
+        query_tokens = expand_with_synonyms(query_tokens, self._synonyms)
         knowledge_items = load_knowledge_base()
         self._ensure_index(knowledge_items)
         query_vector = self._to_sparse_vector(query_tokens)

@@ -52,12 +52,3 @@ export async function fetchJson(url, options = {}) {
     window.clearTimeout(timeoutId);
   }
 }
-
-export const api = {
-  config: () => fetchJson("/api/config/public"),
-  knowledge: () => fetchJson("/api/kb/stats"),
-  document: (id, offset = 0) =>
-    fetchJson(
-      "/api/kb/document/" + encodeURIComponent(id) + "?offset=" + offset,
-    ),
-};

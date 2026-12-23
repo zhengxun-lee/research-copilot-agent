@@ -1,0 +1,341 @@
+/* The reader and the study sidebar use separate navigation trees. */
+#researchTree {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+body:not(.project-mode) #researchTree {
+  display: none;
+}
+.project-mode #researchTree:not(:empty) ~ :is(#threadLabel, #threadList) {
+  display: none;
+}
+.rt-tree {
+  padding-bottom: 12px;
+  font-size: 13px;
+}
+.rt-section,
+.rt-row,
+.rt-tree button,
+.rt-menu button,
+.rt-context,
+.rt-dialog header,
+.rt-dialog footer,
+.rt-doc {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.rt-section {
+  padding: 18px 6px 6px 12px;
+  color: var(--quiet);
+  font-size: 12px;
+  justify-content: space-between;
+  min-height: 42px;
+}
+.rt-tree button,
+.rt-tree a.rt-compose,
+.rt-menu button {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font: inherit;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 7px;
+  line-height: 1.45;
+}
+.rt-tree svg,
+.rt-menu svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.7;
+}
+.rt-tree button:hover,
+.rt-tree .rt-compose:hover,
+.rt-tree button[aria-expanded="true"].rt-more {
+  background: #e3e3df;
+  color: var(--text);
+}
+.rt-tree .rt-new {
+  padding: 7px 11px;
+  gap: 10px;
+  width: 100%;
+  font-size: 13px;
+}
+.rt-row {
+  border-radius: 9px;
+  padding: 2px 4px;
+  min-height: 35px;
+  margin: 1px 0;
+}
+.rt-tree .rt-row:hover,
+.rt-tree .rt-row:focus-within {
+  background: #eeeee9;
+}
+.rt-tree .rt-row:has(a[aria-current]) {
+  background: #e6e6e1;
+}
+.rt-tree .rt-row a:hover,
+.rt-row .rt-title:hover {
+  background: transparent;
+}
+.rt-row .rt-title,
+.rt-thread a {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+  gap: 10px;
+  text-align: left;
+  padding: 5px 7px;
+}
+.rt-row .rt-title {
+  font-weight: 510;
+}
+.rt-title span,
+.rt-thread span,
+.rt-context span,
+.rt-options span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  min-width: 0;
+}
+.rt-row .rt-more {
+  opacity: 0;
+}
+.rt-row:hover .rt-more,
+.rt-row:focus-within .rt-more,
+.rt-more[aria-expanded="true"] {
+  opacity: 1;
+}
+.rt-folder .rt-compose {
+  color: var(--quiet);
+}
+.rt-folder[data-active="true"] .rt-title svg {
+  color: #ab512f;
+}
+.rt-branch {
+  margin: 0 0 4px 19px;
+  padding-left: 7px;
+  border-left: 1px solid #dfdfd9;
+}
+.rt-tree .rt-first,
+.rt-thread a {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 400;
+  padding: 5px 7px;
+}
+.rt-thread a[aria-current] {
+  color: var(--text);
+}
+.rt-tree .rt-first {
+  padding: 7px 10px;
+  color: var(--quiet);
+}
+.rt-menu {
+  position: fixed;
+  z-index: 650;
+  width: 188px;
+  padding: 5px;
+  background: white;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  box-shadow:
+    0 4px 9px #25251e08,
+    0 12px 32px #25251e1c;
+  font-size: 13px;
+}
+.rt-menu button {
+  width: 100%;
+  padding: 9px 10px;
+  gap: 10px;
+  color: var(--text);
+}
+.rt-menu button:hover {
+  background: var(--hover);
+}
+.rt-menu .rt-destructive,
+.rp-root .rt-destructive {
+  color: #b03429;
+}
+.rt-menu .rt-destructive:hover,
+.rp-root button.rt-destructive:hover {
+  background: #fff1ef;
+  color: #a02d20;
+}
+.rt-context {
+  margin-top: 8px;
+  gap: 2px;
+  align-self: flex-start;
+  max-width: 100%;
+}
+.rp-root .rt-context button {
+  color: var(--quiet);
+  padding: 5px 7px;
+  font-size: 12px;
+  min-width: 0;
+}
+.rt-context button svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.rt-context button:first-child svg:last-child {
+  width: 13px;
+}
+.rt-dialog {
+  max-height: min(85dvh, 700px);
+  overflow: auto;
+}
+.rt-dialog::backdrop {
+  background: #24231e38;
+}
+.rt-dialog header {
+  justify-content: space-between;
+  margin: 0 0 20px;
+}
+.rt-dialog header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 550;
+}
+.rp-root .rt-dialog header button {
+  padding: 6px;
+}
+.rt-dialog label {
+  display: block;
+  margin-top: 16px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.rt-dialog small {
+  font-size: 12px;
+  font-weight: 400;
+}
+.rt-dialog label :is(input, textarea) {
+  display: block;
+  width: 100%;
+  margin: 7px 0;
+  font-size: 14px;
+  padding: 10px 12px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+.rt-dialog textarea {
+  resize: vertical;
+  max-height: 35vh;
+}
+.rt-dialog p {
+  line-height: 1.8;
+  color: var(--muted);
+}
+.rt-dialog footer {
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+.rt-dialog footer button {
+  font-size: 13px;
+}
+.rp-root .rt-dialog button.rt-danger {
+  background: #b13f33;
+  color: white;
+  padding: 9px 15px;
+}
+.rp-root .rt-dialog button.rt-danger:hover {
+  background: #982c22;
+  color: white;
+}
+.rt-options {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  max-height: 45dvh;
+  gap: 2px;
+}
+.rp-root .rt-options button {
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  text-align: left;
+}
+.rt-options span,
+.rt-doc button:first-child {
+  flex: 1;
+}
+.rt-options svg {
+  flex: none;
+}
+.rt-doc button:last-child {
+  flex: none;
+}
+.rt-dialog .rt-destructive {
+  margin-left: auto;
+}
+.rt-preview {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 52%;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: white;
+  container-type: inline-size;
+}
+.rt-preview > header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px 6px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.rt-preview > header strong {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 510;
+  margin-left: 5px;
+}
+.rt-preview > header > svg {
+  color: #ae522e;
+  width: 16px;
+}
+.rt-preview > header button {
+  padding: 6px;
+}
+.rt-preview .rp-reader {
+  flex: 1;
+}
+.rt-preview .rp-tools b {
+  visibility: hidden;
+}
+.rp-body:has(.rt-preview) {
+  gap: 0;
+}
+@media (max-width: 1100px) {
+  .rt-preview {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    z-index: 18;
+    border-left: 0;
+  }
+}
+@media (min-width: 1101px) {
+  .rp-body:has(.rt-preview) .rp-home {
+    --work-inset: clamp(16px, 4cqw, 24px);
+  }
+  .rp-body:has(.rt-preview) .rp-greeting h2 {
+    font-size: 24px;
+  }
+  .rp-body:has(.rt-preview) .rp-suggestions {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+}

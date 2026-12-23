@@ -1,0 +1,190 @@
+.rp-root .rp-markdown {
+  min-width: 0;
+  color: var(--text);
+  line-height: 1.78;
+  overflow-wrap: anywhere;
+}
+.rp-root .rp-markdown :is(p, li, blockquote, th, td) {
+  color: inherit;
+  white-space: normal;
+  line-height: inherit;
+}
+.rp-root .rp-markdown :is(p, ol, ul, blockquote, pre, table) {
+  margin: 0.8em 0;
+}
+.rp-root .rp-markdown :is(ul, ol) {
+  padding-inline-start: 1.65em;
+}
+.rp-root .rp-markdown li + li {
+  margin-top: 0.32em;
+}
+.rp-root .rp-markdown li :is(ul, ol, p) {
+  margin: 0.2em 0;
+}
+.rp-root .rp-markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 630;
+  line-height: 1.5;
+  margin: 1.4em 0 0.55em;
+  font-size: 1.08em;
+  letter-spacing: -0.015em;
+}
+.rp-root .rp-markdown h1 {
+  font-size: 1.35em;
+}
+.rp-root .rp-markdown h2 {
+  font-size: 1.2em;
+}
+.rp-root .rp-markdown > :first-child {
+  margin-top: 0;
+}
+.rp-root .rp-markdown > :last-child {
+  margin-bottom: 0;
+}
+.rp-root .rp-markdown strong {
+  font-weight: 630;
+}
+.rp-root .rp-markdown a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.rp-root .rp-markdown hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 1.25em 0;
+}
+.rp-root .rp-markdown code {
+  font:
+    0.9em/1.65 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+  background: #f4f4f1;
+  padding: 0.12em 0.32em;
+  border-radius: 5px;
+}
+.rp-root .rp-markdown pre {
+  white-space: pre;
+  overflow-x: auto;
+  padding: 14px 16px;
+  background: #f7f7f5;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.rp-root .rp-markdown pre code {
+  background: none;
+  padding: 0;
+}
+.rp-root .rp-markdown table {
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+  border-collapse: collapse;
+  font-size: 0.94em;
+  text-align: left;
+}
+.rp-root .rp-markdown :is(th, td) {
+  padding: 0.6em 1em;
+  min-width: 5em;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.rp-root .rp-markdown th {
+  background: #f7f7f5;
+  font-weight: 600;
+}
+.rp-markdown .katex {
+  font-size: 1.12em;
+  overflow-wrap: normal;
+}
+.rp-markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.6em 0;
+  margin: 0.35em 0;
+}
+.rp-markdown .katex-display > .katex {
+  width: max-content;
+  min-width: 100%;
+}
+.rp-markdown .katex svg {
+  width: 100%;
+  height: 100%;
+}
+.rp-root .rp-markdown button.rp-cite {
+  vertical-align: 0.2em;
+  height: 1.55em;
+  min-width: 1.55em;
+  font-size: 0.73em;
+  font-weight: 550;
+  color: #5d5b56;
+  background: #efefec;
+  border-radius: 6px;
+  margin: 0 0.12em;
+  padding: 0 0.35em;
+  font-variant-numeric: tabular-nums;
+}
+.rp-root .rp-markdown button.rp-cite:hover {
+  color: #8b3d24;
+  background: #f7e9df;
+}
+.rp-root .rp-log details.rp-sources {
+  background: transparent;
+  padding: 0;
+  margin-top: 12px;
+  border: 0;
+}
+.rp-log .rp-sources > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+  padding: 4px 0;
+}
+.rp-sources > summary::-webkit-details-marker {
+  display: none;
+}
+.rp-sources > summary:hover {
+  color: var(--text);
+}
+.rp-root .rp-sources > summary svg {
+  height: 15px;
+  width: 15px;
+}
+.rp-sources[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.rp-root .rp-source {
+  border-left: 2px solid var(--line);
+  padding: 0 12px;
+  margin: 12px 0;
+}
+.rp-root .rp-log .rp-source button {
+  padding: 3px 0;
+  max-width: 100%;
+  gap: 8px;
+  color: var(--text);
+}
+.rp-root .rp-source button span:last-child {
+  color: var(--muted);
+}
+.rp-root .rp-log .rp-source p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+.rp-root .rp-qa-page .rp-log .rp-question {
+  max-width: 87%;
+  margin-bottom: 22px;
+}
+.rp-root .rp-qa-page .rp-log article {
+  margin-bottom: 34px;
+}
+.rp-root .rp-qa-page .rp-log article:last-child {
+  margin-bottom: 18px;
+}

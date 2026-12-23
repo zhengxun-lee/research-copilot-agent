@@ -7,7 +7,7 @@ import web_app
 from agent import Agent, CheckpointStore
 from agent.observability import TraceStore
 from test_agent_core import _completion, _message, _route_decision
-from test_web_app import http_server, _get, _post_json
+from test_web_app import _get, _post_json
 from web_runtime import attach_inspector
 
 

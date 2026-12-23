@@ -1,9 +1,5 @@
 """Smoke tests for the new validate_config + print_config_summary outputs."""
 
-import io
-import sys
-from pathlib import Path
-
 import config as config_module
 from config import print_config_summary, validate_config
 

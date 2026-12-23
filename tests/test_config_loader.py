@@ -97,31 +97,36 @@ def test_dollar_brace_re_does_not_match_bare():
 
 def test_project_configuration_applies_optional_local_override(tmp_path, monkeypatch):
     from config_loader import load_project_config
-    monkeypatch.delenv('OPENAI_API_KEY', raising=False)
-    monkeypatch.delenv('WEB_PORT', raising=False)
-    (tmp_path / 'config.yaml').write_text('api:\n  api_key: "${OPENAI_API_KEY}"\nweb:\n  port: 7860\n')
-    (tmp_path / 'config.local.yaml').write_text('api:\n  api_key: "unit-local-key"\nweb:\n  port: 9876\n')
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("WEB_PORT", raising=False)
+    (tmp_path / "config.yaml").write_text('api:\n  api_key: "${OPENAI_API_KEY}"\nweb:\n  port: 7860\n')
+    (tmp_path / "config.local.yaml").write_text('api:\n  api_key: "unit-local-key"\nweb:\n  port: 9876\n')
     load_project_config(tmp_path)
-    assert os.environ['OPENAI_API_KEY'] == 'unit-local-key'
-    assert os.environ['WEB_PORT'] == '9876'
+    assert os.environ["OPENAI_API_KEY"] == "unit-local-key"
+    assert os.environ["WEB_PORT"] == "9876"
 
 
 def test_project_configuration_without_local_file_uses_environment(tmp_path, monkeypatch):
     from config_loader import load_project_config
-    monkeypatch.setenv('OPENAI_API_KEY', 'unit-env-key')
-    (tmp_path / 'config.yaml').write_text('api:\n  api_key: "${OPENAI_API_KEY}"\n')
+
+    monkeypatch.setenv("OPENAI_API_KEY", "unit-env-key")
+    (tmp_path / "config.yaml").write_text('api:\n  api_key: "${OPENAI_API_KEY}"\n')
     load_project_config(tmp_path)
-    assert os.environ['OPENAI_API_KEY'] == 'unit-env-key'
+    assert os.environ["OPENAI_API_KEY"] == "unit-env-key"
 
 
 def test_gui_profile_values_are_literal_not_environment_references(tmp_path, monkeypatch):
     from config_loader import load_project_config
-    monkeypatch.setenv('OPENAI_API_KEY', '')
-    monkeypatch.setenv('MODEL_NAME', '')
-    monkeypatch.setenv('OPENAI_API_KEY_MODE', '')
-    monkeypatch.delenv('UNIT_LITERAL_KEY', raising=False)
-    (tmp_path / 'config.yaml').write_text('api: {}')
-    (tmp_path / 'config.local.yaml').write_text('api:\n  api_key_mode: set\n  api_key: UNIT_LITERAL_KEY\n  model_name: UPPERCASE_MODEL\n')
+
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    monkeypatch.setenv("MODEL_NAME", "")
+    monkeypatch.setenv("OPENAI_API_KEY_MODE", "")
+    monkeypatch.delenv("UNIT_LITERAL_KEY", raising=False)
+    (tmp_path / "config.yaml").write_text("api: {}")
+    (tmp_path / "config.local.yaml").write_text(
+        "api:\n  api_key_mode: set\n  api_key: UNIT_LITERAL_KEY\n  model_name: UPPERCASE_MODEL\n"
+    )
     load_project_config(tmp_path)
-    assert os.environ['OPENAI_API_KEY'] == 'UNIT_LITERAL_KEY'
-    assert os.environ['MODEL_NAME'] == 'UPPERCASE_MODEL'
+    assert os.environ["OPENAI_API_KEY"] == "UNIT_LITERAL_KEY"
+    assert os.environ["MODEL_NAME"] == "UPPERCASE_MODEL"

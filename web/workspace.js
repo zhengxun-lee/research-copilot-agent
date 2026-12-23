@@ -1,23 +1,27 @@
 import { mountModelSettings } from "./components/model-settings.js";
 import { mountDebugger } from "./components/debugger.js";
 import { mountContextPanel } from "./components/context-panel.js";
-import { api, fetchJson } from "./lib/api.js";
+import { fetchJson } from "./lib/api.js";
+import { mountSelect } from "./lib/select-menu.js";
+import { projectNavigation } from "./lib/project-navigation.js";
 import { escapeHtml as esc } from "./lib/markdown.js";
 import { hydrateIcons, icon } from "./components/icons.js";
 import { mountGraph } from "./components/graph.js";
 import { RuntimeStore } from "./lib/runtime-store.js";
 import { mountEffects } from "./lib/effects.js";
-import { updateExecutionTimeline, executionEventNames } from "./lib/execution-timeline.js";
+import { mountResearchField } from "./components/research-field.js";
+import {
+  updateExecutionTimeline,
+  executionEventNames,
+} from "./lib/execution-timeline.js";
 
 const $ = (id) => document.getElementById(id);
 const viewNames = {
-  workspace: "研究工作台",
-  knowledge: "知识库",
+  projects: "研究项目",
+  chat: "通用对话",
   settings: "设置",
-  overview: "关于 Research Copilot",
+  overview: "首页",
 };
-const empty = (title, description, glyph = "layers") =>
-  `<div class="inspector-empty">${icon(glyph)}<strong>${esc(title)}</strong>${description ? `<p>${esc(description)}</p>` : ""}</div>`;
 const date = (value) =>
   new Date(value * 1000).toLocaleTimeString([], {
     hour: "2-digit",
@@ -30,33 +34,57 @@ export function mountWorkspace(bridge) {
   mountDebugger();
   hydrateIcons();
   mountEffects();
+  mountResearchField();
   const runtime = new RuntimeStore();
   let retrievalConfig = null;
   let selectedRetrieval = $("composerRetrieval").value;
-  let currentView = "overview",
-    knowledge = null,
-    commands = [],
-    commandIndex = 0;
+  let currentView = "overview";
+  const projectNav = projectNavigation();
   const graph = mountGraph($("executionGraph"), {
     onSelect: (id) => setInspector(id === "tools" ? "retrieval" : "runtime"),
   });
-  mountGraph($("architectureGraph"), { architecture: true });
+  document.addEventListener("click", (event) => {
+    const selected = event.target.closest(".study-options button");
+    if (!selected) return;
+    for (const row of selected.parentElement.querySelectorAll("button")) {
+      row.setAttribute("aria-pressed", String(row === selected));
+      $(row.getAttribute("aria-controls")).hidden = row !== selected;
+    }
+  });
   graph({ state: "idle", running: false });
   const navigate = (view) => {
     location.hash = view;
   };
+  const siteNav = document.querySelector(".site-nav");
+  const landing = document.querySelector(".landing-view");
+  function scrollOverview(hash) {
+    landing.scrollTop =
+      hash === "architecture"
+        ? $("architecture").offsetTop - siteNav.offsetHeight
+        : 0;
+  }
+  landing.addEventListener("click", (event) => {
+    const link = event.target.closest("a");
+    if (link && link.hash === location.hash && link.hash)
+      scrollOverview(link.hash.slice(1));
+  });
+  let focusNewChat = false;
   function route() {
     let hash = location.hash.slice(1);
     if (["playground", "retrieval", "traces"].includes(hash)) {
-      window.history.replaceState(null, "", "#workspace");
-      hash = "workspace";
+      window.history.replaceState(null, "", "#chat");
+      hash = "chat";
     }
-    if (hash === "architecture") {
-      navigate("overview");
-      requestAnimationFrame(() =>
-        $("architecture").scrollIntoView({ behavior: "smooth" }),
-      );
-      return;
+    if (hash.startsWith("settings/")) hash = "settings";
+    const projectTitle = projectNav.resolve(hash);
+    if (projectTitle) {
+      hash = "projects";
+      import("./vendor/projects/index.js")
+        .then(({ mount }) => mount($("projectSpace")))
+        .catch(() => {
+          $("projectSpace").textContent =
+            "项目模块加载失败，请刷新页面或执行 npm run build:projects。";
+        });
     }
     currentView = Object.hasOwn(viewNames, hash) ? hash : "overview";
     for (const section of document.querySelectorAll("[data-view]"))
@@ -68,20 +96,21 @@ export function mountWorkspace(bridge) {
       else link.removeAttribute("aria-current");
     }
     document.body.classList.toggle("landing-mode", currentView === "overview");
-    document.querySelector(".context-root").textContent =
-      currentView === "overview" ? "Research Copilot" : "Workspace";
-    $("toggleInspector").hidden = currentView !== "workspace";
-    $("viewTitle").textContent = viewNames[currentView];
-    document.title = `${viewNames[currentView]} · Research Copilot`;
-    const navigatorOpen =
-      currentView !== "overview" &&
-      matchMedia("(min-width:721px)").matches &&
-      !document.body.classList.contains("nav-collapsed");
-    document.body.classList.toggle("sidebar-open", navigatorOpen);
-    $("menuButton").setAttribute("aria-expanded", String(navigatorOpen));
-    if (currentView === "knowledge") {
-      renderDocuments();
+    if (currentView === "overview") {
+      scrollOverview(hash);
     }
+    $("toggleInspector").hidden = currentView !== "chat";
+    document.querySelector(".sessions-section").hidden = currentView !== "chat";
+    document.querySelector(".general-chat").hidden = currentView !== "chat";
+    document.querySelector(".research-threads").hidden = currentView === "chat";
+    const title = projectTitle || viewNames[currentView];
+    $("viewTitle").textContent = title;
+    document.title = title + " · Research Copilot";
+    if (currentView !== "overview") {
+      bridge.setSidebarOpen(!document.body.classList.contains("nav-collapsed"));
+    }
+    if (currentView === "chat" && focusNewChat) $("messageInput").focus();
+    focusNewChat = false;
   }
   addEventListener("hashchange", route);
   route();
@@ -130,108 +159,56 @@ export function mountWorkspace(bridge) {
   });
   function sessionChanged() {
     const session = bridge.getSession();
+    $("toggleInspector").disabled = !session.messages.length;
     $("activeSessionTitle").textContent = session.messages.length
       ? session.title
-      : "Untitled research";
-    $("sessionCount").textContent = String(bridge.getSessions().length);
+      : "新对话";
   }
   document.addEventListener("research:session", sessionChanged);
   sessionChanged();
-  $("newChatButton").addEventListener("click", () => {
-    navigate("workspace");
-  });
-  document.addEventListener("research:knowledge", (event) => {
-    knowledge = event.detail;
-    renderKnowledge();
-  });
+  function openNewChat() {
+    bridge.newSession();
+    focusNewChat = currentView !== "chat";
+    navigate("chat");
+  }
+  $("newChatButton").addEventListener("click", openNewChat);
   const retrievalNotice = $("retrievalNotice");
   const showRetrievalNotice = (message) => {
     $("retrievalNoticeText").textContent = message;
     if (!retrievalNotice.open) retrievalNotice.showModal();
   };
   $("closeRetrievalNotice").onclick = () => retrievalNotice.close();
-  retrievalNotice.addEventListener("close", () => $("composerRetrieval").focus());
+  retrievalNotice.addEventListener("close", () =>
+    retrievalMenu.trigger.focus(),
+  );
   $("composerRetrieval").addEventListener("change", (event) => {
     const selector = event.target;
     if (selector.value === "hybrid" && !retrievalConfig?.hybrid_available) {
       selector.value = selectedRetrieval;
-      showRetrievalNotice(retrievalConfig?.hybrid_unavailable_reason || "正在读取检索配置，请稍后重试");
+      showRetrievalNotice(
+        retrievalConfig?.hybrid_unavailable_reason ||
+          "正在读取检索配置，请稍后重试",
+      );
       return;
     }
     selectedRetrieval = selector.value;
     selector.dataset.initialized = "true";
   });
-  function renderKnowledge() {
-    if (!knowledge) return;
-    $("navDocCount").textContent = String(knowledge.document_count || 0);
+  const retrievalMenu = mountSelect($("composerRetrieval"), "retrieval");
+  function syncRetrievalMode(mode) {
     const selector = $("composerRetrieval");
     if (!selector.dataset.initialized) {
-      if (knowledge.retrieval_mode !== "hybrid" && [...selector.options].some((option) => option.value === knowledge.retrieval_mode))
-        selector.value = knowledge.retrieval_mode;
+      if (
+        mode !== "hybrid" &&
+        [...selector.options].some((option) => option.value === mode)
+      )
+        selector.value = mode;
+      retrievalMenu.sync();
       selectedRetrieval = selector.value;
       selector.dataset.initialized = "true";
     }
-    $("footerMode").textContent =
-      `${knowledge.retrieval_mode || "—"} retrieval`;
-    renderDocuments();
+    $("footerMode").textContent = `${mode || "—"} retrieval`;
   }
-  function renderDocuments() {
-    if (!knowledge) return;
-    const query = $("documentFilter").value.trim().toLowerCase();
-    const documents = (knowledge.documents || []).filter((doc) =>
-      (doc.title || "").toLowerCase().includes(query),
-    );
-    if (!documents.length) {
-      $("knowledgeDocuments").innerHTML = empty(
-        knowledge.document_count ? "没有匹配的文档" : "尚未导入文档",
-        knowledge.error || "",
-        "library",
-      );
-      return;
-    }
-    $("knowledgeDocuments").innerHTML =
-      `<div class="document-collection">${documents.map((doc, index) => `<article class="document-item "><div class="document-title">${icon("file")}<span><strong>${esc(doc.title || doc.doc_id)}</strong><small>${doc.page_count} 页</small></span></div><button type="button" class="delete-document" data-delete-document="${index}" aria-label="删除 ${esc(doc.title || doc.doc_id)}">删除</button></article>`).join("")}</div>`;
-    $("knowledgeDocuments")
-      .querySelectorAll("[data-delete-document]")
-      .forEach((button) => {
-        button.addEventListener("click", async () => {
-          const doc = documents[Number(button.dataset.deleteDocument)];
-          if (
-            !window.confirm(
-              `从知识库删除“${doc.title || doc.doc_id}”？其片段索引与上传副本将一并移除。`,
-            )
-          )
-            return;
-          button.disabled = true;
-          button.textContent = "删除中…";
-          try {
-            const result = await fetchJson("/api/kb/delete", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ doc_id: doc.doc_id }),
-            });
-            await bridge.reloadKnowledge?.();
-            if (result.file_cleanup_pending)
-              window.alert("文档索引已删除，上传副本因文件权限无法清理。");
-          } catch (error) {
-            window.alert(error.message);
-            button.disabled = false;
-            button.textContent = "删除";
-          }
-        });
-      });
-  }
-  $("documentFilter").addEventListener("input", renderDocuments);
-  $("refreshKnowledge").addEventListener("click", async () => {
-    try {
-      knowledge = await api.knowledge();
-      renderKnowledge();
-      bridge.reloadKnowledge?.();
-      bridge.toast("已刷新本地知识库");
-    } catch (error) {
-      bridge.toast(error.message);
-    }
-  });
   document.addEventListener("research:runtime", (event) => {
     const { status, session } = event.detail;
     const run = runtime.ingest(status, session);
@@ -247,7 +224,8 @@ export function mountWorkspace(bridge) {
       ? `${status.state} · ${status.run_id.slice(0, 10)}`
       : "No active task";
     if (run) {
-      $("eventCount").textContent = `${run.events.filter((e) => executionEventNames.has(e.name)).length} 个步骤`;
+      $("eventCount").textContent =
+        `${run.events.filter((e) => executionEventNames.has(e.name)).length} 个步骤`;
       $("traceEmpty").hidden = true;
       renderTimeline(run);
       renderRetrieval(run);
@@ -274,7 +252,7 @@ export function mountWorkspace(bridge) {
               `<article class="result-card"><header>search_knowledge · ${date(e.timestamp)}</header><h3>Tool observation</h3><p>${esc(e.data.result || "无返回文本")}</p></article>`,
           )
           .join("")
-      : empty("暂无检索记录", "", "search");
+      : `<div class="inspector-empty">${icon("search")}<strong>暂无检索记录</strong></div>`;
   }
   function renderMeters(budget) {
     if (!budget) return;
@@ -297,11 +275,33 @@ export function mountWorkspace(bridge) {
   const budgetForm = $("budgetForm");
   try {
     const saved = JSON.parse(localStorage.getItem("research-budget") || "null");
-    if (saved)
+    if (saved) {
       for (const input of budgetForm.querySelectorAll("[name]"))
         if (Object.hasOwn(saved, input.name)) input.value = saved[input.name];
+      $("confirmSearch").checked = saved.confirmSearch === true;
+      $("budgetPrices").open = !!saved.max_cost;
+    }
   } catch {}
-  $("saveBudget").onclick = () => {
+  function rememberBudget() {
+    for (const input of budgetForm.querySelectorAll("[name]"))
+      input.defaultValue = input.value;
+    $("confirmSearch").defaultChecked = $("confirmSearch").checked;
+  }
+  rememberBudget();
+  window.addEventListener("hashchange", () => {
+    if (
+      location.hash !== "#settings" &&
+      !location.hash.startsWith("#settings/")
+    ) {
+      budgetForm.reset();
+      $("budgetPrices").open = !!budgetForm.elements.max_cost.value;
+    }
+  });
+  budgetForm.elements.max_cost.oninput = () => {
+    if (budgetForm.elements.max_cost.value) $("budgetPrices").open = true;
+  };
+  budgetForm.onsubmit = (event) => {
+    event.preventDefault();
     if (!budgetForm.reportValidity()) return;
     const values = Object.fromEntries(new FormData(budgetForm));
     if (
@@ -309,11 +309,14 @@ export function mountWorkspace(bridge) {
       (!(Number(values.input_price_per_million) > 0) ||
         !(Number(values.output_price_per_million) > 0))
     ) {
+      $("budgetPrices").open = true;
       bridge.toast("设置费用上限时，请填写正数输入和输出单价");
       return;
     }
     try {
+      values.confirmSearch = $("confirmSearch").checked;
       localStorage.setItem("research-budget", JSON.stringify(values));
+      rememberBudget();
       bridge.toast("预算偏好已保存，下次启动任务生效");
     } catch {
       bridge.toast("浏览器无法保存偏好");
@@ -321,138 +324,41 @@ export function mountWorkspace(bridge) {
   };
   async function loadConfig() {
     try {
-      const config = await api.config();
+      const config = await fetchJson("/api/config/public");
       retrievalConfig = config.retrieval;
+      syncRetrievalMode(retrievalConfig?.mode);
+      document.dispatchEvent(
+        new CustomEvent("research:retrieval-config", {
+          detail: retrievalConfig,
+        }),
+      );
       $("composerRouting").hidden = !config.agent?.router_enabled;
-      if ($("composerRetrieval").value === "hybrid" && !retrievalConfig?.hybrid_available) {
+      if (
+        $("composerRetrieval").value === "hybrid" &&
+        !retrievalConfig?.hybrid_available
+      ) {
         $("composerRetrieval").value = "keyword";
+        retrievalMenu.sync();
         selectedRetrieval = "keyword";
-        showRetrievalNotice(retrievalConfig?.hybrid_unavailable_reason || "混合检索尚未配置");
+        showRetrievalNotice(
+          retrievalConfig?.hybrid_unavailable_reason || "混合检索尚未配置",
+        );
       }
       $("footerConnection").classList.add("connected");
       $("footerStatus").textContent = "Connected to local runtime";
     } catch (error) {
+      document.dispatchEvent(
+        new CustomEvent("research:retrieval-config", { detail: null }),
+      );
       $("footerStatus").textContent = "Local runtime unavailable";
     }
   }
   document.addEventListener("research:models-saved", loadConfig);
   loadConfig();
-  api
-    .knowledge()
-    .then((data) => {
-      knowledge = data;
-      renderKnowledge();
-    })
-    .catch((error) => {
-      $("knowledgeDocuments").innerHTML = empty("知识库不可用", error.message);
-    });
-  // Native dialog supplies focus containment and Escape behavior.
-  const palette = $("commandPalette"),
-    search = $("commandSearch");
-  let returnFocus = null;
-  function openCommands() {
-    returnFocus = document.activeElement;
-    if (!palette.open) palette.showModal();
-    search.value = "";
-    renderCommands();
-    search.focus();
-  }
-  function closeCommands() {
-    palette.close();
-    returnFocus?.focus();
-  }
-  function renderCommands() {
-    const query = search.value.toLowerCase();
-    commands = [
-      ...Object.entries(viewNames).map(([id, name]) => ({
-        name,
-        kind: "Go to view",
-        run: () => navigate(id),
-      })),
-      {
-        name: "New research session",
-        kind: "Action",
-        run: () => {
-          bridge.newSession();
-          navigate("workspace");
-        },
-      },
-      ...bridge.getSessions().map((session) => ({
-        name: session.title,
-        kind: "Research session",
-        run: () => {
-          bridge.selectSession(session.id);
-          navigate("workspace");
-        },
-      })),
-    ].filter((item) => item.name.toLowerCase().includes(query));
-    commandIndex = 0;
-    drawCommands();
-  }
-  function drawCommands() {
-    $("commandResults").innerHTML =
-      commands
-        .map(
-          (item, index) =>
-            `<button role="option" aria-selected="${index === commandIndex}" id="command-${index}" data-command="${index}">${icon("terminal")}${esc(item.name)}<small>${item.kind}</small></button>`,
-        )
-        .join("") || '<p class="inspector-note">没有匹配的命令</p>';
-    search.setAttribute("aria-controls", "commandResults");
-    search.setAttribute(
-      "aria-activedescendant",
-      commands.length ? `command-${commandIndex}` : "",
-    );
-    $("commandResults")
-      .querySelectorAll("[data-command]")
-      .forEach(
-        (button) =>
-          (button.onclick = () =>
-            executeCommand(Number(button.dataset.command))),
-      );
-  }
-  function executeCommand(index) {
-    const command = commands[index];
-    if (!command) return;
-    closeCommands();
-    command.run();
-  }
-  search.addEventListener("input", renderCommands);
-  search.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      if (commands.length) {
-        commandIndex =
-          (commandIndex +
-            (event.key === "ArrowDown" ? 1 : commands.length - 1)) %
-          commands.length;
-        drawCommands();
-        $("command-" + commandIndex)?.scrollIntoView({ block: "nearest" });
-      }
-    }
-    if (event.key === "Enter") {
-      event.preventDefault();
-      executeCommand(commandIndex);
-    }
-  });
-  document
-    .querySelectorAll("[data-command-open]")
-    .forEach((button) => (button.onclick = openCommands));
-  palette.addEventListener("click", (event) => {
-    if (event.target === palette) closeCommands();
-  });
-  palette.addEventListener("close", () => returnFocus?.focus());
   document.addEventListener("keydown", (event) => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-      event.preventDefault();
-      openCommands();
-    }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "n") {
       event.preventDefault();
-      bridge.newSession();
-      navigate("workspace");
+      openNewChat();
     }
-    if (event.key === "Escape")
-      document.body.classList.remove("inspector-mobile-open");
   });
-  return { navigate, runtime };
 }

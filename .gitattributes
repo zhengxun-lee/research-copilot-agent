@@ -1,0 +1,5 @@
+# Keep the upstream PDF.js license files byte-for-byte, including line endings.
+web/vendor/projects/**/LICENSE* -text -whitespace
+web/vendor/projects/cmaps/*.bcmap binary
+*.wasm binary
+*.woff2 binary

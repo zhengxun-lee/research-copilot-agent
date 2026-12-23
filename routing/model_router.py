@@ -143,6 +143,11 @@ class ComplexityModelRouter:
             return "complex", 0.95, "code or traceback detected"
         if len(text) >= 220 or line_count >= 6:
             return "complex", 0.9, "long or multi-line request"
+        if re.search(
+            r"推导|证明|对比分析|比较.{0,30}(?:异同|差异|优劣)|研究报告|综合分析|"
+            r"\b(?:derive|prove|compare|synthesize)\b", lowered
+        ):
+            return "complex", 0.88, "reasoning or synthesis requested"
         if len(complex_hits) >= 2:
             return "complex", 0.85, "multiple complex-task signals"
         if complex_hits and len(text) >= 90:

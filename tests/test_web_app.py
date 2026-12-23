@@ -5,16 +5,12 @@ Uses ``http.server``'s ``ThreadingHTTPServer`` against a real socket on
 mocked version."""
 
 import json
-import socket
-import threading
 import urllib.error
 import urllib.request
 from http.client import HTTPConnection
 
-import pytest
-
 import web_app
-from web_app import AgentSessionStore, ResearchCopilotHandler, build_kb_stats_from_items
+from web_app import AgentSessionStore, build_kb_stats_from_items
 
 
 # ---------------------------------------------------------------------------
@@ -74,14 +70,7 @@ def test_build_kb_stats_from_items_handles_zero_and_mixed_page_values():
 
 
 def test_agent_session_store_eviction_keeps_recently_used_session(monkeypatch):
-    created_agents = []
-
-    def fake_create_agent():
-        agent = object()
-        created_agents.append(agent)
-        return agent
-
-    monkeypatch.setattr(web_app, "create_agent", fake_create_agent)
+    monkeypatch.setattr(web_app, "create_agent", object)
     store = AgentSessionStore(max_sessions=2)
 
     first_id, first_agent = store.create()
@@ -98,14 +87,7 @@ def test_agent_session_store_eviction_keeps_recently_used_session(monkeypatch):
 
 def test_agent_session_store_get_or_create_with_empty_session_id(monkeypatch):
     """Empty string session_id should not raise UnboundLocalError (regression test)."""
-    created_agents = []
-
-    def fake_create_agent():
-        agent = object()
-        created_agents.append(agent)
-        return agent
-
-    monkeypatch.setattr(web_app, "create_agent", fake_create_agent)
+    monkeypatch.setattr(web_app, "create_agent", object)
     store = AgentSessionStore(max_sessions=2)
 
     # Empty string is falsy — should create a new session without error.
@@ -119,14 +101,7 @@ def test_agent_session_store_get_or_create_with_empty_session_id(monkeypatch):
 
 
 def test_get_or_create_returns_existing_session(monkeypatch):
-    created_agents = []
-
-    def fake_create_agent():
-        agent = object()
-        created_agents.append(agent)
-        return agent
-
-    monkeypatch.setattr(web_app, "create_agent", fake_create_agent)
+    monkeypatch.setattr(web_app, "create_agent", object)
     store = AgentSessionStore(max_sessions=5)
     session_id, agent = store.create()
     result_id, result_agent = store.get_or_create(session_id)
@@ -154,31 +129,6 @@ class _StubAgent:
         if self._error:
             raise self._error
         return self._answer
-
-
-@pytest.fixture
-def http_server(monkeypatch):
-    """Spin up a real ThreadingHTTPServer on a random port for the duration of
-    a single test.  Returns the base URL (e.g. ``http://127.0.0.1:54321``)."""
-    from http.server import ThreadingHTTPServer
-
-    # Reset the session store between tests so they don't bleed into each other.
-    monkeypatch.setattr(web_app, "SESSION_STORE", AgentSessionStore())
-
-    # Find a free port.
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-
-    server = ThreadingHTTPServer(("127.0.0.1", port), ResearchCopilotHandler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{port}"
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=2)
 
 
 def _post_json(base_url, path, body, headers=None):

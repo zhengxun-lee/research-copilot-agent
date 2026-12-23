@@ -1,0 +1,215 @@
+/* Shared controls in the workspace shell and project tools. */
+button.rc-trigger,
+.rp-root button.rc-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  max-width: 100%;
+  min-width: 0;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: 500 13px/1.5 var(--font);
+  transition:
+    background-color 140ms,
+    color 140ms,
+    border-color 140ms;
+}
+button.rc-trigger > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.composer-context .rc-retrieval {
+  gap: 5px;
+  padding-inline: 8px;
+}
+.rp-select {
+  display: inline-flex;
+  min-width: 0;
+}
+.rp-root .rp-select .rc-export {
+  background: white;
+  border: 1px solid var(--line);
+}
+button.rc-trigger:is(:hover, [aria-expanded="true"]),
+.rp-root .rp-select button.rc-trigger:is(:hover, [aria-expanded="true"]),
+.rp-root .rp-scope[aria-expanded="true"] {
+  color: var(--text);
+  background: var(--hover);
+}
+.rc-trigger svg,
+.rc-option svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+button.rc-trigger svg:last-child,
+.rp-root .rp-scope svg:last-child {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+  margin-left: auto;
+  color: var(--quiet);
+  transition: transform 180ms var(--ease);
+}
+:is(.rc-trigger, .rp-scope)[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+button.rc-trigger:focus-visible,
+.rp-root button.rp-scope:focus-visible,
+details > summary:focus-visible {
+  outline: 2px solid var(--muted);
+  outline-offset: 2px;
+}
+.rc-menu,
+.rp-picker {
+  background: var(--canvas);
+  border: 1px solid #2424181a;
+  border-radius: 13px;
+  box-shadow:
+    0 2px 5px #24241808,
+    0 9px 28px #24241812,
+    0 1px 2px #24241805;
+  padding: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  transform-origin: center top;
+  animation: menu-reveal 140ms var(--ease);
+}
+.rc-menu {
+  position: fixed;
+  z-index: 1000;
+  max-width: calc(100vw - 20px);
+  max-height: 360px;
+  width: 242px;
+  font: 400 14px/1.5 var(--font);
+  color: var(--text);
+}
+.rc-menu[data-side="top"] {
+  transform-origin: center bottom;
+}
+.rc-menu[data-kind="history"] {
+  width: 360px;
+}
+.rc-menu[data-kind="export"] {
+  width: 196px;
+}
+.rc-menu[data-kind="retrieval"] {
+  width: 266px;
+}
+.rc-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  min-height: 38px;
+  border-radius: 8px;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 100ms;
+}
+.rc-option > span {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.rc-option small {
+  display: block;
+  color: var(--quiet);
+  font-size: 12px;
+}
+.rc-option > small {
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+}
+.rc-option[aria-selected="true"] {
+  font-weight: 550;
+}
+.rc-option[aria-selected="true"] > svg:last-child {
+  stroke-width: 2.1;
+  color: var(--text);
+}
+.rc-menu[data-keyboard] .rc-option:focus,
+.rc-menu:not([data-keyboard]) .rc-option:hover {
+  background: var(--hover);
+}
+.rc-menu[data-kind="retrieval"] .rc-option {
+  padding: 10px 11px;
+  gap: 12px;
+}
+.rc-menu[data-kind="retrieval"] small {
+  margin-top: 2px;
+  font-weight: 400;
+}
+/* Keep disclosure rows native, with the same indicator at the trailing edge. */
+details > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 5px;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: -3px 6px 0 auto;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  opacity: 0.64;
+  transform: rotate(45deg);
+  transition:
+    transform 160ms var(--ease),
+    opacity 120ms;
+}
+details > summary:hover::after {
+  opacity: 1;
+}
+details[open] > summary::after {
+  transform: translateY(3px) rotate(225deg);
+}
+@keyframes menu-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rc-menu,
+  .rp-picker {
+    animation: none;
+  }
+  .rc-trigger,
+  .rc-option,
+  .rc-trigger svg,
+  .rp-scope svg,
+  summary::after {
+    transition: none !important;
+  }
+}

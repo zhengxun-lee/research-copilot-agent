@@ -47,8 +47,7 @@ class SummarizerTool(BaseTool):
             return "Error: 'max_sentences' must be a positive integer."
 
         max_sentences = min(max_sentences, self.MAX_SENTENCES)
-        summary = self._summarize(text, max_sentences)
-        return summary
+        return self._summarize(text, max_sentences)
 
     def _summarize(self, text: str, max_sentences: int) -> str:
         sentences = split_sentences(text)

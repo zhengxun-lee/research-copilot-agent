@@ -4,8 +4,6 @@ import logging
 import math
 from typing import Any
 
-logger = logging.getLogger(__name__)
-
 from api_config import EMBEDDING_API_KEY, EMBEDDING_BASE_URL, EMBEDDING_MODEL_NAME
 from config import (
     RETRIEVAL_ENABLE_EMBEDDING,
@@ -15,7 +13,9 @@ from config import (
 
 from .base import BaseRetriever
 from .loader import load_knowledge_base
-from .utils import content_digest, cosine_similarity, safe_chunk_index, tokenize
+from .utils import content_digest, cosine_similarity, matching_indices, safe_chunk_index, tokenize
+
+logger = logging.getLogger(__name__)
 
 try:
     from openai import OpenAI
@@ -45,26 +45,20 @@ class OpenAIEmbeddingRetriever(BaseRetriever):
         self._vectors_by_key: dict[str, list[float]] = {}
         self._term_to_doc_indices: dict[str, set[int]] = {}
 
-    def _tokenize(self, text: str) -> list[str]:
-        return tokenize(text)
-
     def _item_vector_key(self, item: dict) -> str:
         digest = content_digest(str(item.get("content") or ""))
         chunk_id = item.get("chunk_id")
         if chunk_id:
             return f"{self.model}:{chunk_id}:{digest}"
-        return "|".join([
-            self.model,
-            str(item.get("doc_id", "")),
-            str(item.get("page_number", "")),
-            str(item.get("chunk_index", "")),
-            digest,
-        ])
-
-    def _embedding_input(self, item: dict) -> str:
-        title = str(item.get("title") or "")
-        content = str(item.get("content") or "")
-        return f"{title}\n\n{content}".strip()
+        return "|".join(
+            [
+                self.model,
+                str(item.get("doc_id", "")),
+                str(item.get("page_number", "")),
+                str(item.get("chunk_index", "")),
+                digest,
+            ]
+        )
 
     def _ensure_index(self, knowledge_items: list[dict]):
         if knowledge_items is self._indexed_items:
@@ -72,29 +66,28 @@ class OpenAIEmbeddingRetriever(BaseRetriever):
         entries = []
         term_to_doc = {}
         for doc_index, item in enumerate(knowledge_items):
-            text = self._embedding_input(item)
-            title_tokens = self._tokenize(str(item.get("title") or ""))
-            content_tokens = self._tokenize(str(item.get("content") or ""))
-            tokens = title_tokens + content_tokens
-            for token in set(tokens):
+            title = str(item.get("title") or "")
+            content = str(item.get("content") or "")
+            title_tokens = set(tokenize(title))
+            tokens = title_tokens.union(tokenize(content))
+            for token in tokens:
                 term_to_doc.setdefault(token, set()).add(doc_index)
-            entries.append({
-                "item": item,
-                "key": self._item_vector_key(item),
-                "text": text,
-                "title_tokens": set(title_tokens),
-                "tokens": set(tokens),
-                "vector": None,
-            })
+            entries.append(
+                {
+                    "item": item,
+                    "key": self._item_vector_key(item),
+                    "text": f"{title}\n\n{content}".strip(),
+                    "title_tokens": title_tokens,
+                    "tokens": tokens,
+                }
+            )
         self._entries = entries
         self._term_to_doc_indices = term_to_doc
         self._indexed_items = knowledge_items
 
     def _candidate_indices(self, query: str) -> list[int]:
-        query_tokens = set(self._tokenize(query))
-        candidates = set()
-        for token in query_tokens:
-            candidates.update(self._term_to_doc_indices.get(token, ()))
+        query_tokens = set(tokenize(query))
+        candidates = matching_indices(self._term_to_doc_indices, query_tokens)
         if not candidates:
             if len(self._entries) <= self.candidate_k:
                 return list(range(len(self._entries)))
@@ -113,7 +106,7 @@ class OpenAIEmbeddingRetriever(BaseRetriever):
             return 0.0
         title_overlap = len(query_tokens & entry["title_tokens"])
         body_overlap = len(query_tokens & entry["tokens"])
-        coverage = body_overlap / max(len(query_tokens), 1)
+        coverage = body_overlap / len(query_tokens)
         return title_overlap * 2.0 + body_overlap + coverage
 
     def _normalize_vector(self, vector: list[float]) -> list[float]:
@@ -133,22 +126,14 @@ class OpenAIEmbeddingRetriever(BaseRetriever):
         return [self._normalize_vector(list(item.embedding)) for item in response.data]
 
     def _ensure_doc_vectors(self, candidate_indices: list[int]):
-        missing = [
-            index for index in candidate_indices
-            if self._entries[index]["key"] not in self._vectors_by_key
-        ]
+        missing = [index for index in candidate_indices if self._entries[index]["key"] not in self._vectors_by_key]
         for offset in range(0, len(missing), self.batch_size):
-            batch_indices = missing[offset: offset + self.batch_size]
+            batch_indices = missing[offset : offset + self.batch_size]
             batch_texts = [self._entries[index]["text"] for index in batch_indices]
             batch_vectors = self._embed_texts(batch_texts)
             for index, vector in zip(batch_indices, batch_vectors):
                 key = self._entries[index]["key"]
                 self._vectors_by_key[key] = vector
-                self._entries[index]["vector"] = vector
-        for index in candidate_indices:
-            key = self._entries[index]["key"]
-            if key in self._vectors_by_key:
-                self._entries[index]["vector"] = self._vectors_by_key[key]
 
     def _cosine(self, left: list[float], right: list[float]) -> float:
         return cosine_similarity(left, right)
@@ -169,7 +154,7 @@ class OpenAIEmbeddingRetriever(BaseRetriever):
         scored = []
         for index in candidate_indices:
             entry = self._entries[index]
-            score = self._cosine(query_vector, entry.get("vector") or [])
+            score = self._cosine(query_vector, self._vectors_by_key.get(entry["key"], []))
             if score > 0:
                 scored.append({"item": entry["item"], "score": score})
         scored.sort(key=lambda x: (-x["score"], safe_chunk_index(x["item"])))

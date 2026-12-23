@@ -28,9 +28,7 @@ def test_memory_adds_tool_calls_and_results():
 
     msgs = memory.get_messages()
     assert msgs[2]["role"] == "assistant"
-    assert msgs[2]["tool_calls"] == [
-        {"id": "c1", "type": "function", "function": {"name": "calc", "arguments": "{}"}}
-    ]
+    assert msgs[2]["tool_calls"] == [{"id": "c1", "type": "function", "function": {"name": "calc", "arguments": "{}"}}]
     assert msgs[3]["role"] == "tool"
     assert msgs[3]["tool_call_id"] == "c1"
     assert msgs[3]["content"] == "42"
@@ -39,7 +37,9 @@ def test_memory_adds_tool_calls_and_results():
 def test_append_to_last_assistant_targets_correct_message():
     memory = Memory(system_prompt="sys")
     memory.add_user_message("q")
-    memory.add_assistant_message(content="thinking", tool_calls=[{"id": "c1", "type": "function", "function": {"name": "t", "arguments": "{}"}}])
+    memory.add_assistant_message(
+        content="thinking", tool_calls=[{"id": "c1", "type": "function", "function": {"name": "t", "arguments": "{}"}}]
+    )
     memory.add_tool_message(tool_call_id="c1", content="result")
 
     memory.append_to_last_assistant("System notice: stop looping")
@@ -77,7 +77,9 @@ def test_memory_enforces_limit_with_tool_calls():
 
     # Full turn with tool calls
     memory.add_user_message("q1")
-    memory.add_assistant_message(content="", tool_calls=[{"id": "c1", "type": "function", "function": {"name": "t", "arguments": "{}"}}])
+    memory.add_assistant_message(
+        content="", tool_calls=[{"id": "c1", "type": "function", "function": {"name": "t", "arguments": "{}"}}]
+    )
     memory.add_tool_message(tool_call_id="c1", content="r1")
     memory.add_assistant_message(content="final a1")
 

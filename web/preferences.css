@@ -1,0 +1,403 @@
+.page-view.preferences {
+  width: 100%;
+  max-width: 940px;
+  padding: clamp(28px, 4vw, 52px) clamp(24px, 5vw, 64px) 54px;
+  font-size: 14px;
+  container-type: inline-size;
+}
+.preferences h1,
+.preferences h2,
+.preferences h3,
+.preferences p {
+  margin: 0;
+}
+.preferences h1 {
+  font-size: 26px;
+  font-weight: 570;
+  letter-spacing: -0.04em;
+  line-height: 1.4;
+}
+.preferences-header nav {
+  display: flex;
+  gap: 30px;
+  border-bottom: 1px solid var(--line);
+  margin: 18px 0 32px;
+}
+.preferences-header nav a {
+  color: var(--quiet);
+  padding: 9px 0 12px;
+  position: relative;
+  white-space: nowrap;
+}
+.preferences-header nav a[aria-current],
+.preferences-header nav a:hover {
+  color: var(--text);
+}
+.preferences-header nav a[aria-current] {
+  font-weight: 550;
+}
+.preferences-header nav a[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text);
+}
+.preferences h2,
+.preferences h3,
+.pref-switch > span:first-child {
+  font-size: 16px;
+  line-height: 1.55;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+}
+.pref-intro p,
+.pref-switch small,
+.paper-model-summary p,
+.pref-note,
+#budgetPrices p {
+  display: block;
+  color: #686963;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.65;
+  letter-spacing: 0;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+.preferences .pref-note {
+  margin: 8px 0 22px;
+}
+.pref-switch,
+.pref-editor-head,
+.pref-actions,
+.credential-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pref-switch {
+  justify-content: space-between;
+  cursor: pointer;
+  gap: 20px;
+  margin: 32px 0 0;
+}
+.pref-switch .model-toggle {
+  flex: none;
+  width: 35px;
+  height: 21px;
+}
+.pref-switch .model-toggle > span:after {
+  width: 15px;
+  height: 15px;
+  background: white;
+  box-shadow: 0 1px 3px #12121220;
+}
+.pref-switch .model-toggle input:checked + span:after {
+  transform: translateX(14px);
+}
+.model-rows {
+  margin-top: 17px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.model-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 0.62fr) minmax(0, 2.1fr) auto auto;
+  align-items: center;
+  padding: 17px 20px;
+  gap: 22px;
+}
+.model-row + .model-row {
+  border-top: 1px solid var(--line);
+}
+.model-row > strong {
+  font-weight: 520;
+}
+.model-address {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.model-address span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-address span:first-child {
+  font-size: 15px;
+  font-weight: 520;
+}
+.model-address span + span,
+.credential-state {
+  font-size: 13px;
+  color: var(--quiet);
+}
+.preferences button {
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+}
+.preferences .pref-edit,
+.preferences #resetModels,
+.preferences .primary-button {
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 480;
+  white-space: nowrap;
+  line-height: 1.55;
+}
+.preferences button:hover {
+  background: var(--hover);
+}
+.preferences .primary-button {
+  color: white;
+  background: var(--button-bg);
+  padding: 8px 16px;
+  border-color: transparent;
+}
+.preferences .primary-button:not(:disabled):hover {
+  background: #434340;
+}
+.preferences button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.paper-model-summary {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.pref-editor-head button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+}
+.pref-editor-head svg {
+  width: 18px;
+  height: 18px;
+  transform: rotate(180deg);
+}
+.pref-editor-head {
+  margin-left: -7px;
+  gap: 8px;
+}
+.model-fields fieldset {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.model-fields label,
+.preferences .budget-grid label {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+.model-fields label:has(input) {
+  margin-bottom: 20px;
+}
+.model-fields .model-input-frame,
+.preferences .budget-grid input {
+  border-radius: 8px;
+  margin-top: 7px;
+  border: 1px solid var(--strong);
+}
+.model-fields .model-input-frame:focus-within,
+.preferences .budget-grid input:focus-visible {
+  border-color: #777972;
+  outline: 0;
+  box-shadow: 0 0 0 3px var(--hover);
+}
+.model-fields .model-input-frame input,
+.preferences .budget-grid input {
+  font: 14px/1.5 var(--font);
+  color: var(--text);
+  padding: 10px 0;
+}
+.model-fields .model-input-frame input::placeholder,
+.preferences .budget-grid input::placeholder {
+  color: #93948d;
+}
+.credential-tools {
+  margin-top: 8px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.credential-tools [data-key-hint] {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.credential-tools button {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 4px 6px;
+  border-radius: 5px;
+}
+.credential-tools [data-key-action="clear"] {
+  color: #9f422e;
+}
+.pref-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-top: 28px;
+  gap: 10px;
+  padding: 16px 0;
+  position: sticky;
+  bottom: 0;
+  background: var(--canvas);
+  border-top: 1px solid var(--line);
+  z-index: 2;
+}
+#modelDraftStatus {
+  font-size: 13px;
+  color: var(--quiet);
+  margin-right: auto;
+}
+#modelSettingsStatus:not(:empty) {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #387054;
+}
+#modelSettingsStatus.settings-error {
+  color: #a7432b;
+}
+.preferences .budget-grid {
+  margin-top: 22px;
+  gap: 18px 24px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.preferences .budget-grid input {
+  display: block;
+  min-width: 0;
+  padding-inline: 12px;
+  background: white;
+}
+#budgetPrices {
+  margin-top: 22px;
+  border-block: 1px solid var(--line);
+  padding: 14px 0;
+}
+#budgetPrices summary {
+  font-weight: 500;
+  min-height: 32px;
+}
+#budgetPrices .budget-grid {
+  margin: 16px 0 6px;
+}
+#budgetForm .pref-switch {
+  margin-top: 20px;
+}
+#budgetForm .pref-switch > span:first-child {
+  font-size: 14px;
+  font-weight: 450;
+}
+#budgetForm .pref-actions {
+  position: static;
+  margin-top: 20px;
+}
+@container (max-width:595px) {
+  .pref-actions {
+    position: static;
+  }
+  .preferences-header nav {
+    gap: 22px;
+    margin-bottom: 26px;
+  }
+  .model-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 15px 16px;
+  }
+  .model-address {
+    grid-area: 2/1;
+  }
+  .model-row .credential-state {
+    grid-area: 3/1;
+    font-size: 12px;
+  }
+  .model-row .pref-edit {
+    grid-area: 1/2/4;
+    align-self: center;
+  }
+  .model-row > strong {
+    font-size: 13px;
+    color: var(--quiet);
+  }
+  .model-address span:first-child {
+    font-size: 16px;
+  }
+  .preferences .budget-grid {
+    gap: 14px;
+  }
+  .pref-intro p,
+  .pref-switch small,
+  .paper-model-summary p,
+  .pref-note,
+  #budgetPrices p {
+    font-size: 13px;
+  }
+  .model-fields .model-input-frame input,
+  .preferences .budget-grid input {
+    font-size: 16px;
+  }
+  .pref-switch {
+    margin-top: 25px;
+  }
+  .credential-tools [data-key-hint] {
+    flex-basis: 100%;
+  }
+}
+@container (max-width:370px) {
+  .preferences-header nav {
+    gap: 0;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+  #modelDraftStatus {
+    width: 100%;
+  }
+  .preferences .budget-grid label {
+    font-size: 13px;
+  }
+}
+.model-fields label.key-source {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text);
+  margin: 24px 0 14px;
+  cursor: pointer;
+}
+.key-source input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  margin: 0;
+}
+.shared-key-info {
+  display: flex;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  background: var(--sidebar);
+  border-radius: 8px;
+  color: var(--muted);
+  padding: 14px 16px;
+}
+.shared-key-info span {
+  overflow-wrap: anywhere;
+}
+.shared-key-info button {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-size: 13px;
+  padding: 0;
+}

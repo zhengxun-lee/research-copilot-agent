@@ -1,21 +1,11 @@
 from __future__ import annotations
 
+from functools import lru_cache
 import json
 from pathlib import Path
 from typing import Optional, Union
 
 from config import KNOWLEDGE_BASE_PATH
-
-_CACHE_SIGNATURE = None
-_CACHE_DATA: Optional[list[dict]] = None
-_CHUNK_INDEX: Optional[dict[str, dict]] = None
-
-
-def _get_signature(path: Path):
-    stat = path.stat()
-    # Use st_mtime (float, seconds) instead of st_mtime_ns for portability
-    # across all platforms (st_mtime_ns is not available everywhere).
-    return (str(path.resolve()), stat.st_mtime, stat.st_size)
 
 
 def _build_chunk_index(items: list[dict]) -> dict[str, dict]:
@@ -39,18 +29,24 @@ def load_knowledge_base(path: Optional[Union[str, Path]] = None) -> list[dict]:
     process are cheap.  Call :func:`clear_knowledge_base_cache` after writing
     a new knowledge base to force a re-read.
     """
-    global _CACHE_SIGNATURE, _CACHE_DATA, _CHUNK_INDEX
+    return _snapshot(path)[0]
 
-    resolved = Path(path or KNOWLEDGE_BASE_PATH)
-    if not resolved.exists():
+
+def _snapshot(path):
+    resolved = Path(path or KNOWLEDGE_BASE_PATH).resolve()
+    try:
+        stat = resolved.stat()
+    except FileNotFoundError:
         raise FileNotFoundError(
-            f"Knowledge base not found at {resolved}. Run `python3 -m ingest` first."
-        )
+            f"Knowledge base not found at {resolved}."
+        ) from None
+    return _read(resolved, stat.st_ino, stat.st_mtime_ns, stat.st_size)
 
-    signature = _get_signature(resolved)
-    if signature == _CACHE_SIGNATURE and _CACHE_DATA is not None:
-        return _CACHE_DATA
 
+# One cache entry owns both representations of a particular file. A concurrent
+# request for a different conversation cannot replace its neighbour lookup.
+@lru_cache(maxsize=4)
+def _read(resolved, inode, modified, size):
     with resolved.open("r", encoding="utf-8") as file:
         raw_data = json.load(file)
 
@@ -61,27 +57,17 @@ def load_knowledge_base(path: Optional[Union[str, Path]] = None) -> list[dict]:
     else:
         data = []
 
-    _CACHE_SIGNATURE = signature
-    _CACHE_DATA = data
-    _CHUNK_INDEX = _build_chunk_index(data)
-    return data
+    return data, _build_chunk_index(data)
 
 
 def get_chunk_index(path: Optional[Union[str, Path]] = None) -> dict[str, dict]:
-    """Return the cached ``chunk_id`` → chunk dict index.
-
-    Triggers a knowledge-base load if the cache is cold; otherwise returns
-    the already-built index without re-reading or rebuilding.  Used by tools
-    that need to walk the prev/next chunk chain (e.g. neighbour context).
-    """
-    global _CHUNK_INDEX
-    if _CHUNK_INDEX is None:
-        load_knowledge_base(path)
-    return _CHUNK_INDEX or {}
+    """Get the neighbour lookup for this index, even after a different one was read."""
+    try:
+        return _snapshot(path)[1]
+    except FileNotFoundError:
+        # Results may come from a retriever with no local neighbour index.
+        return {}
 
 
 def clear_knowledge_base_cache():
-    global _CACHE_SIGNATURE, _CACHE_DATA, _CHUNK_INDEX
-    _CACHE_SIGNATURE = None
-    _CACHE_DATA = None
-    _CHUNK_INDEX = None
+    _read.cache_clear()

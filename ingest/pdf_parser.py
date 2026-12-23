@@ -78,5 +78,3 @@ def extract_pdf_pages(pdf_path: Union[str, Path]) -> list[tuple[int, str]]:
         except Exception as exc:
             raise RuntimeError(f"Cannot decrypt encrypted PDF: {path}") from exc
     return [(index + 1, _extract_page_text(page)) for index, page in enumerate(reader.pages)]
-
-

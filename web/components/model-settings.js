@@ -9,12 +9,65 @@ const roles = {
 };
 export function mountModelSettings() {
   const host = document.getElementById("modelSettings");
-  const budgetPanel = document.getElementById("modelBudgetPanel");
-  let openBudget = () => {};
-  document.addEventListener("research:edit-budget", () => openBudget());
   let current = null,
     saving = false,
-    activeRole = "simple";
+    activeRole = null,
+    retrieval;
+  const byId = (id) => document.getElementById(id);
+  const paneFor = (role) => (role === "embedding" ? "retrieval" : "models");
+  const sectionFromHash = () => {
+    const key = location.hash.split("/")[1];
+    return ["retrieval", "budget", "appearance"].includes(key) ? key : "models";
+  };
+  let section = sectionFromHash();
+  function showPane(next) {
+    section = next;
+    for (const link of document.querySelectorAll("[data-preference]")) {
+      if (link.dataset.preference === section)
+        link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+    for (const [id, shown] of Object.entries({
+      modelPane: ["models", "retrieval"].includes(section),
+      chatSettings: section === "models",
+      retrievalSettings: section === "retrieval",
+      modelBudgetPanel: section === "budget",
+      appearancePanel: section === "appearance",
+    })) {
+      const node = byId(id);
+      if (node) node.hidden = !shown;
+    }
+  }
+  function showRetrieval() {
+    const node = byId("retrievalRuntime");
+    if (!node || retrieval === undefined) return;
+    if (!retrieval) {
+      node.textContent = "暂时无法读取服务端配置，请刷新重试。";
+      return;
+    }
+    node.textContent = retrieval.hybrid_available
+      ? "混合检索已启用"
+      : !retrieval.embedding_enabled
+        ? "要在通用对话中使用混合检索，请配置独立密钥，在本地配置中开启 retrieval.enable_embedding 并重启服务。"
+        : "填写向量模型的独立密钥并重启服务后，可在通用对话中选择混合检索。";
+  }
+  document.addEventListener("research:retrieval-config", (event) => {
+    retrieval = event.detail;
+    showRetrieval();
+  });
+  showPane(section);
+  let exitEditor = () => {};
+  function switchSection(next) {
+    exitEditor(false);
+    showPane(next);
+    const page = host.closest('[data-view="settings"]');
+    if (page) page.scrollTop = 0;
+    status("");
+  }
+  document.addEventListener("research:edit-budget", () => {
+    switchSection("budget");
+    byId("budgetPrices")?.setAttribute("open", "");
+  });
   const headers = {
     "Content-Type": "application/json",
     "X-Requested-With": "research-copilot",
@@ -28,8 +81,12 @@ export function mountModelSettings() {
       if (clearAll || field.querySelector("[name=key_action]").value !== "set")
         input.value = "";
       delete input.dataset.savedMask;
-      if (!clearAll && field.querySelector("[name=key_action]").value === "keep") {
-        const preview = current?.profiles[field.dataset.profile]?.key_preview || "";
+      if (
+        !clearAll &&
+        field.querySelector("[name=key_action]").value === "keep"
+      ) {
+        const preview =
+          current?.profiles[field.dataset.profile]?.key_preview || "";
         if (preview) {
           input.value = preview;
           input.type = "text";
@@ -58,175 +115,282 @@ export function mountModelSettings() {
       throw new Error("模型配置格式无效，请刷新页面");
     const editable = data.can_edit;
     current = data;
-    const glyphs = {
-      default: "model",
-      simple: "activity",
-      complex: "layers",
-      embedding: "library",
-    };
-    // Retain the original form, values and handlers across model save/reset renders.
     passwordClear();
-    budgetPanel?.remove();
-    function connectionCard(role) {
+    activeRole = null;
+    const roleHints = {
+      default:
+        "关闭自动选择时，所有对话都使用这个模型。开启后，其他模型可以共用它的密钥。",
+      simple: "通用对话中的简短问题通常会交给快速模型。",
+      complex: "用于推导、跨论文综合和其他复杂任务。",
+      embedding:
+        "仅供通用对话的混合检索使用，需要独立的 API 密钥。重启服务后生效。",
+    };
+    function connectionRow(role) {
       const label = roles[role];
+      return `<article class="model-row" data-connection="${role}">
+        <strong>${label}</strong>
+        <div class="model-address"><span data-model-caption="${role}"></span><span data-model-url="${role}"></span></div>
+        <span class="credential-state" data-key-preview="${role}"></span>
+        <button class="pref-edit" type="button" id="profile-tab-${role}" data-model-tab="${role}" aria-controls="profile-panel-${role}" aria-label="${editable ? "编辑" : "查看"}${label}">${editable ? "编辑" : "查看"}</button>
+      </article>`;
+    }
+    function profileEditor([role, label]) {
       const p = data.profiles[role];
-      return `<article class="connection-card" data-connection="${role}">
-      <span class="connection-icon">${icon(glyphs[role])}</span>
-      <div class="connection-copy"><div class="connection-title"><strong data-model-caption="${role}">${esc(p.model_name)}</strong><span class="connection-role">${label}</span></div><span class="connection-url" data-model-url="${role}">${esc(p.base_url)}</span></div>
-      <div class="connection-meta"><span class="connection-usage" data-model-usage="${role}"></span><code data-key-preview="${role}">${esc(p.key_preview || (p.key_configured ? "********" : "未设置密钥"))}</code></div>
-      <button type="button" class="connection-edit" id="profile-tab-${role}" data-model-tab="${role}" aria-controls="profile-panel-${role}" aria-label="编辑${label}">编辑 ${icon("settings")}</button>
-    </article>`;
+      return `<section id="profile-panel-${role}" aria-label="${label}配置" hidden>
+        <p class="pref-note">${roleHints[role]}</p>
+        <fieldset data-profile="${role}" ${!editable ? "disabled" : ""}>
+          <label>模型名称<div class="model-input-frame"><input name="model_name" aria-label="${label}名称" required maxlength="200" value="${esc(p.model_name)}" autocomplete="off" spellcheck="false"></div></label>
+          <label>接口地址<div class="model-input-frame"><input name="base_url" aria-label="${label} API Base URL" type="text" inputmode="url" maxlength="2048" required value="${esc(p.base_url)}" autocomplete="off" spellcheck="false"></div></label>
+          ${
+            ["simple", "complex"].includes(role)
+              ? `<label class="key-source"><input data-key-action="inherit" type="checkbox">使用默认模型的 API 密钥</label>
+          <div class="shared-key-info" hidden><span></span><button type="button" data-model-tab="default">编辑默认连接</button></div>`
+              : ""
+          }
+          <div class="private-key">
+            <label for="key-${role}">API 密钥</label>
+            <div class="model-input-frame"><input name="api_key" id="key-${role}" type="password" maxlength="4096" aria-label="${label} API Key" autocomplete="new-password" spellcheck="false" placeholder="${esc(p.key_preview || (p.key_configured ? "********" : "粘贴 API 密钥"))}"><button class="model-key-toggle" type="button" data-toggle-key aria-label="显示 API 密钥" aria-pressed="false">${icon("eye")}</button></div>
+            <div class="credential-tools">
+              <span data-key-hint></span>
+              <button type="button" data-key-action="clear">移除密钥</button>
+            </div>
+          </div>
+          <input name="key_action" type="hidden" value="keep">
+        </fieldset>
+      </section>`;
     }
-    host.innerHTML = `<div class="model-console"><form id="modelSettingsForm">
+    host.innerHTML = `<form id="modelSettingsForm">
+      ${editable ? "" : '<p class="pref-note">此环境只支持查看模型，请在本地配置文件中修改。</p>'}
       <div id="modelConnectionList">
-      <section aria-labelledby="retrievalSettingsTitle"><header class="connection-toolbar"><h2 id="retrievalSettingsTitle">知识检索</h2></header>
-      <div class="connection-list">${connectionCard("embedding")}</div></section>
-      <section aria-labelledby="chatSettingsTitle">
-      <header class="connection-toolbar"><h2 id="chatSettingsTitle">对话模型</h2><label class="connection-routing"><span>自动路由</span><span class="model-toggle"><input id="modelRouterEnabled" role="switch" type="checkbox" aria-label="自动选择快速或深度模型" ${data.router_enabled ? "checked" : ""} ${!editable ? "disabled" : ""}><span aria-hidden="true"></span></span></label></header>
-      <div class="connection-routing-summary"><span id="modelRoutingPath"></span>
-      <button type="button" id="editDefaultKey" class="secondary-button" data-model-tab="default" hidden>管理默认密钥</button>
+        <section id="chatSettings" aria-labelledby="chatSettingsTitle">
+          <header class="pref-intro">
+            <h2 id="chatSettingsTitle">默认连接</h2>
+            <p id="defaultHelp"></p>
+          </header>
+          <div class="model-rows">${connectionRow("default")}</div>
+          <label class="pref-switch">
+            <span>自动选择模型<small id="modelRoutingPath"></small></span>
+            <span class="model-toggle"><input id="modelRouterEnabled" role="switch" type="checkbox" aria-label="自动选择快速或深度模型" aria-describedby="modelRoutingPath" ${data.router_enabled ? "checked" : ""} ${!editable ? "disabled" : ""}><span aria-hidden="true"></span></span>
+          </label>
+          <div id="routingProfiles" class="model-rows">${connectionRow("simple")}${connectionRow("complex")}</div>
+          <div class="paper-model-summary"><h3>论文问答</h3><p id="paperModelPath"></p></div>
+        </section>
+        <section id="retrievalSettings" aria-labelledby="retrievalSettingsTitle" hidden>
+          <header class="pref-intro">
+            <h2 id="retrievalSettingsTitle">向量模型</h2>
+            <p>仅混合检索需要此连接。BM25 和本地语义检索无需密钥。</p>
+          </header>
+          <div class="model-rows">${connectionRow("embedding")}</div>
+          <div class="paper-model-summary">
+            <h3>混合检索</h3>
+            <p id="retrievalRuntime">正在读取服务端的检索配置…</p>
+          </div>
+          <div class="paper-model-summary"><h3>论文问答</h3><p>上传后自动加入当前对话。需要引用论文时才查阅原文，通用对话的检索设置不影响这里。</p></div>
+        </section>
       </div>
-      <div class="connection-list">${["default", "simple", "complex"].map(connectionCard).join("")}</div>
-      </section>
+      <div id="modelConnectionEditor" hidden>
+        <header class="pref-editor-head"><button type="button" id="backToModels" aria-label="返回模型列表">${icon("arrow")}</button><h2 id="modelEditorTitle"></h2></header>
+        <div class="model-fields">${Object.entries(roles).map(profileEditor).join("")}</div>
       </div>
-      <div id="modelConnectionEditor" class="connection-editor" hidden>
-        <header class="connection-editor-header"><button type="button" id="backToModels" aria-label="返回模型列表"><span aria-hidden="true">←</span></button><h2 id="modelEditorTitle">编辑模型</h2></header>
-        <div class="model-profile-grid">${Object.entries(roles)
-          .map(([role, label]) => {
-            const p = data.profiles[role];
-            return `<section id="profile-panel-${role}" aria-label="${label}配置" hidden>
-          <header class="model-profile-heading"><span class="model-role-icon">${icon(glyphs[role])}</span><h3>连接配置</h3><span class="model-key-status ${p.key_configured ? "has-key" : ""}">${p.key_configured ? (p.key_mode === "inherit" ? "使用默认密钥" : "密钥已保存") : "未设置密钥"}</span></header>
-          <fieldset data-profile="${role}" ${!editable ? "disabled" : ""}>
-            <label><span class="model-field-label">模型名称</span><div class="model-input-frame">${icon("model")}<input name="model_name" aria-label="${label}名称" required maxlength="200" value="${esc(p.model_name)}" autocomplete="off" spellcheck="false"></div></label>
-            <label><span class="model-field-label">接口地址</span><div class="model-input-frame">${icon("orbit")}<input name="base_url" aria-label="${label} API Base URL" type="text" inputmode="url" required value="${esc(p.base_url)}" autocomplete="off" spellcheck="false"></div></label>
-            <label><span class="model-field-label">API 密钥</span><div class="model-input-frame"><input name="api_key" type="password" aria-label="${label} API Key" autocomplete="new-password" spellcheck="false" placeholder="${esc(p.key_preview || (p.key_configured ? "********" : "粘贴 API 密钥"))}"><button class="model-key-toggle" type="button" data-toggle-key aria-label="显示 API 密钥" aria-pressed="false">${icon("eye")}</button></div></label>
-            <select name="key_action" hidden aria-hidden="true" tabindex="-1"><option value="keep">保留</option><option value="set">替换</option><option value="inherit">使用默认密钥</option><option value="clear">移除</option></select>
-            <div class="model-key-actions"><span data-key-hint>留空保留已保存的密钥</span><div>${["simple", "complex"].includes(role) ? '<button type="button" data-key-action="inherit">使用默认密钥</button>' : ""}<button type="button" data-key-action="clear">移除</button></div></div>
-          </fieldset>
-          <div class="model-effective-scope">${icon(role === "embedding" ? "refresh" : "play")}<span>${role === "embedding" ? "重启服务后生效" : role === "default" ? "自动路由关闭时使用" : "下次新任务生效"}</span></div>
-        </section>`;
-          })
-          .join("")}</div></div>
-      <footer class="model-console-footer"><span id="modelDraftStatus" class="model-draft-status" role="status"></span><div class="model-setting-actions" id="modelSettingActions" hidden><button id="saveModels" class="primary-button" type="submit" disabled>${icon("check")}保存配置</button></div></footer>
-      </form></div>`;
-    if (budgetPanel) {
-      budgetPanel.hidden = true;
-      host.querySelector(".model-console").append(budgetPanel);
-    }
-    const list = document.getElementById("modelConnectionList");
-    const editor = document.getElementById("modelConnectionEditor");
-    const activate = (role, focus = true) => {
+      <footer id="modelSettingActions" class="pref-actions" hidden>
+        <span id="modelDraftStatus" role="status"></span>
+        <button type="button" id="resetModels">放弃更改</button>
+        <button id="saveModels" class="primary-button" type="submit" disabled>保存配置</button>
+      </footer>
+    </form>`;
+    showPane(section);
+    showRetrieval();
+    const list = byId("modelConnectionList");
+    const editor = byId("modelConnectionEditor");
+    const form = byId("modelSettingsForm");
+    const toggle = byId("modelRouterEnabled");
+    const fieldFor = (role) =>
+      host.querySelector('[data-profile="' + role + '"]');
+    const read = (role, name) =>
+      fieldFor(role)
+        .querySelector('[name="' + name + '"]')
+        .value.trim();
+    function activate(role, focus = true) {
       maskKeys();
       activeRole = role;
-      host.querySelector(".model-console").classList.add("is-editing");
-      if (budgetPanel) budgetPanel.hidden = false;
       list.hidden = true;
       editor.hidden = false;
-      document.getElementById("modelSettingActions").hidden = false;
-      document.getElementById("modelEditorTitle").textContent =
-        "编辑" + roles[role];
+      byId("modelEditorTitle").textContent =
+        (editable ? "编辑" : "查看") + roles[role];
       for (const key of Object.keys(roles))
-        document.getElementById("profile-panel-" + key).hidden = key !== role;
-      if (focus)
-        editor
-          .querySelector('[data-profile="' + role + '"] [name=model_name]')
-          .focus();
-    };
-    const back = () => {
-      if (saving) return;
+        byId("profile-panel-" + key).hidden = key !== role;
+      if (focus) fieldFor(role).querySelector("[name=model_name]").focus();
+    }
+    exitEditor = (focus = true) => {
       maskKeys();
-      host.querySelector(".model-console").classList.remove("is-editing");
-      if (budgetPanel) budgetPanel.hidden = true;
       editor.hidden = true;
       list.hidden = false;
-      document.getElementById("modelSettingActions").hidden =
-        document.getElementById("saveModels").disabled;
-      host.querySelectorAll("[data-profile]").forEach((field) => {
-        const role = field.dataset.profile;
-        host.querySelector('[data-model-url="' + role + '"]').textContent =
-          field.querySelector("[name=base_url]").value;
-        const action = field.querySelector("[name=key_action]").value;
-        host.querySelector('[data-key-preview="' + role + '"]').textContent =
-          action === "set"
-            ? "待保存新密钥"
-            : action === "clear"
-              ? "待移除密钥"
-              : action === "inherit"
-                ? "待使用默认密钥"
-                : data.profiles[role].key_preview ||
-                  (data.profiles[role].key_configured
-                    ? "********"
-                    : "未设置密钥");
-      });
-      const trigger = activeRole === "default" && !document.getElementById("editDefaultKey").hidden
-        ? "editDefaultKey"
-        : "profile-tab-" + activeRole;
-      document.getElementById(trigger).focus();
+      if (activeRole) {
+        byId("profile-panel-" + activeRole).hidden = true;
+        if (focus) byId("profile-tab-" + activeRole).focus();
+      }
+      activeRole = null;
     };
-    openBudget = () => {
-      const automatic = document.getElementById("modelRouterEnabled").checked;
-      activate(automatic ? activeRole : "default", false);
-      budgetPanel?.scrollIntoView({ block: "nearest" });
+    byId("backToModels").onclick = () => exitEditor();
+    byId("resetModels").onclick = () => {
+      render(current);
+      status("");
     };
-    document.getElementById("backToModels").onclick = back;
     editor.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !saving) {
         event.preventDefault();
-        back();
+        exitEditor();
       }
     });
     host.querySelectorAll("[data-model-tab]").forEach((button) => {
       button.onclick = () => activate(button.dataset.modelTab);
     });
-    const updateRouting = () => {
-      const automatic = document.getElementById("modelRouterEnabled").checked;
-      document.getElementById("modelRoutingPath").innerHTML = automatic
-        ? "按任务复杂度选择快速或深度模型"
-        : "使用默认模型处理任务";
-      document.getElementById("editDefaultKey").hidden = !automatic;
+    function keyMode(role) {
+      const action = read(role, "key_action");
+      return action === "keep" ? data.profiles[role].key_mode : action;
+    }
+    function hasKey(role) {
+      if (role !== "default" && keyMode(role) === "inherit")
+        return hasKey("default");
+      if (read(role, "key_action") === "keep")
+        return data.profiles[role].key_configured;
+      return keyMode(role) === "set" && !!read(role, "api_key");
+    }
+    function updateSummary() {
+      const automatic = toggle.checked;
+      const inherited = ["simple", "complex"].filter(
+        (r) => keyMode(r) === "inherit",
+      );
+      const shared = inherited.map((r) => roles[r]).join("和");
+      byId("defaultHelp").textContent = !automatic
+        ? "通用对话和论文问答都使用默认模型。"
+        : shared
+          ? hasKey("default")
+            ? shared + "使用这里的 API 密钥。"
+            : "在这里填一次 API 密钥，" + shared + "就能共用。"
+          : "关闭自动选择后，所有对话都会使用默认模型。";
+      byId("modelRoutingPath").textContent = automatic
+        ? "通用对话根据任务复杂度，在快速模型和深度模型之间选择。"
+        : "通用对话固定使用默认模型。";
+      byId("routingProfiles").hidden = !automatic;
       for (const role of Object.keys(roles)) {
-        const used =
-          role === "default"
-            ? !automatic
-            : ["simple", "complex"].includes(role) && automatic;
-        const badge = host.querySelector('[data-model-usage="' + role + '"]');
-        badge.textContent = used ? (automatic ? "自动路由" : "默认使用") : "";
-        badge.hidden = !used;
-        const card = host.querySelector('[data-connection="' + role + '"]');
-        card.hidden = role !== "embedding" && !used;
-        card.classList.toggle("is-active", used);
+        const action = read(role, "key_action");
+        const model = read(role, "model_name");
+        const url = read(role, "base_url");
+        const row = host.querySelector('[data-connection="' + role + '"]');
+        row.querySelector("[data-model-caption]").textContent =
+          model || "未填写模型名称";
+        const address = row.querySelector("[data-model-url]");
+        address.textContent = url;
+        address.title = url;
+        const info = row.querySelector("[data-key-preview]");
+        const inherited =
+          ["simple", "complex"].includes(role) && keyMode(role) === "inherit";
+        const configured = hasKey(role);
+        info.textContent = inherited
+          ? configured
+            ? "使用默认密钥"
+            : "默认密钥未设置"
+          : configured
+            ? "已设置密钥"
+            : "未设置密钥";
+        if (action !== "keep")
+          info.textContent = {
+            set: "待保存新密钥",
+            clear:
+              data.profiles[role].key_mode === "inherit"
+                ? "已取消共用，请填写独立密钥"
+                : "待移除密钥",
+            inherit: "待使用默认密钥",
+          }[action];
+        const field = fieldFor(role);
+        const hint = field.querySelector("[data-key-hint]");
+        hint.textContent =
+          action === "keep"
+            ? configured
+              ? "留空保留已保存的密钥。"
+              : "尚未设置 API 密钥。"
+            : info.textContent;
+        const remove = field.querySelector('[data-key-action="clear"]');
+        remove.hidden = !configured;
+        const inherit = field.querySelector('[data-key-action="inherit"]');
+        if (inherit) {
+          inherit.checked = inherited;
+          field.querySelector(".private-key").hidden = inherited;
+          const sharedKey = field.querySelector(".shared-key-info");
+          sharedKey.hidden = !inherited;
+          let source = hasKey("default")
+            ? "已设置默认密钥。"
+            : "默认密钥还未设置。";
+          if (inherited) {
+            try {
+              const dest = new URL(url);
+              if (dest.origin !== new URL(read("default", "base_url")).origin)
+                source += "此连接会将默认密钥发送至 " + dest.origin + "。";
+            } catch {
+              /* The URL field reports invalid addresses. */
+            }
+          }
+          sharedKey.querySelector("span").textContent = source;
+        }
       }
-    };
-    updateRouting();
-    document
-      .getElementById("modelRouterEnabled")
-      .addEventListener("change", updateRouting);
-    const form = document.getElementById("modelSettingsForm");
-    const dirty = () => {
-      document.getElementById("modelSettingActions").hidden = false;
-      document.getElementById("modelDraftStatus").textContent =
-        "有未保存的更改";
-      document.getElementById("saveModels").disabled = !editable || saving;
-      status("");
-    };
-    form.addEventListener("input", () => {
-      dirty();
-      host.querySelectorAll("[data-profile]").forEach((field) => {
-        host.querySelector(
-          '[data-model-caption="' + field.dataset.profile + '"]',
-        ).textContent =
-          field.querySelector("[name=model_name]").value || "未填写模型";
+      const available = (automatic ? ["simple", "complex"] : []).filter(hasKey);
+      if (!available.length && hasKey("default")) available.push("default");
+      const names = available.map(
+        (role) => roles[role] + " " + read(role, "model_name"),
+      );
+      byId("paperModelPath").textContent =
+        names.length === 2
+          ? "日常提问使用" + names[0] + "，复杂分析使用" + names[1] + "。"
+          : names.length
+            ? "使用" + names[0] + "。"
+            : "未配置可用密钥，当前仅显示匹配的原文摘录。";
+    }
+    function dirty() {
+      updateSummary();
+      const rolesChanged = Object.keys(roles).filter((role) => {
+        const p = data.profiles[role];
+        return (
+          read(role, "key_action") !== "keep" ||
+          read(role, "model_name") !== p.model_name ||
+          read(role, "base_url") !== p.base_url
+        );
       });
+      const changed =
+        rolesChanged.length > 0 || toggle.checked !== data.router_enabled;
+      byId("modelSettingActions").hidden = !changed;
+      const changes = rolesChanged.map((role) => roles[role]);
+      if (toggle.checked !== data.router_enabled) changes.push("自动选择");
+      byId("modelDraftStatus").textContent = changed
+        ? changes.join("、") + "尚未保存"
+        : "";
+      byId("saveModels").disabled = !changed || !editable || saving;
+      status("");
+    }
+    updateSummary();
+    form.addEventListener("input", (event) => {
+      if (!event.target.matches("[data-key-action]")) dirty();
     });
     form.addEventListener("change", dirty);
     form.addEventListener(
       "invalid",
       (event) => {
         const field = event.target.closest("[data-profile]");
-        if (field) activate(field.dataset.profile, false);
+        if (!field) return;
+        const role = field.dataset.profile;
+        if (section !== paneFor(role)) {
+          window.history.replaceState(
+            null,
+            "",
+            role === "embedding" ? "#settings/retrieval" : "#settings",
+          );
+          showPane(paneFor(role));
+        }
+        activate(role, false);
       },
       true,
     );
+
     host.querySelectorAll(".model-input-frame input").forEach((input) => {
       if (input.name === "base_url") {
         const validateUrl = () => {
@@ -248,15 +412,8 @@ export function mountModelSettings() {
     host.querySelectorAll("[data-profile]").forEach((field) => {
       const input = field.querySelector("[name=api_key]");
       const action = field.querySelector("[name=key_action]");
-      const hint = field.querySelector("[data-key-hint]");
       const updateKey = (value) => {
         action.value = value;
-        hint.textContent = {
-          keep: "留空保留已保存的密钥",
-          set: "保存后替换密钥",
-          inherit: "保存后使用默认模型的密钥",
-          clear: "保存后移除密钥",
-        }[value];
         input.placeholder =
           value === "clear"
             ? "未设置密钥"
@@ -271,7 +428,13 @@ export function mountModelSettings() {
       input.oninput = () => {
         revealEpoch++;
         delete input.dataset.savedMask;
-        updateKey(input.value ? "set" : "keep");
+        updateKey(
+          input.value
+            ? "set"
+            : data.profiles[field.dataset.profile].key_mode === "inherit"
+              ? "clear"
+              : "keep",
+        );
       };
       // Saved stars are display characters, never a replacement credential.
       // Typing/pasting replaces the saved key; the eye enables editing its value.
@@ -293,22 +456,8 @@ export function mountModelSettings() {
         eye.setAttribute("aria-busy", "true");
         try {
           let value = input.value;
-          if (action.value !== "set") {
-            let source = field;
-            if (
-              action.value === "inherit" ||
-              (action.value === "keep" &&
-                data.profiles[field.dataset.profile].key_mode === "inherit")
-            )
-              source = host.querySelector('[data-profile="default"]');
-            const sourceAction =
-              source.querySelector("[name=key_action]").value;
-            if (sourceAction === "set")
-              value = source.querySelector("[name=api_key]").value;
-            else if (
-              sourceAction === "clear" ||
-              !data.profiles[source.dataset.profile].key_configured
-            )
+          if (action.value === "keep") {
+            if (!data.profiles[field.dataset.profile].key_configured)
               value = "";
             else {
               const grant = await fetchJson("/api/settings/models/unlock", {
@@ -321,7 +470,7 @@ export function mountModelSettings() {
                 method: "POST",
                 headers: { ...headers, "X-Config-Token": grant.edit_token },
                 body: JSON.stringify({
-                  role: source.dataset.profile,
+                  role: field.dataset.profile,
                   revision: current.revision,
                 }),
               });
@@ -348,18 +497,33 @@ export function mountModelSettings() {
           }
         }
       };
-      field.querySelectorAll("[data-key-action]").forEach((button) => {
-        button.onclick = () => {
+      const original = data.profiles[field.dataset.profile].key_mode;
+      const inherit = field.querySelector('[data-key-action="inherit"]');
+      if (inherit)
+        inherit.onchange = () => {
           maskKeys();
           input.value = "";
-          updateKey(button.dataset.keyAction);
+          const next = inherit.checked
+            ? original === "inherit"
+              ? "keep"
+              : "inherit"
+            : original === "inherit"
+              ? "clear"
+              : "keep";
+          updateKey(next);
+          maskKeys();
+          if (!inherit.checked) input.focus();
         };
-      });
+      field.querySelector('[data-key-action="clear"]').onclick = () => {
+        maskKeys();
+        input.value = "";
+        updateKey("clear");
+      };
     });
     maskKeys();
     document.getElementById("modelSettingsForm").onsubmit = async (event) => {
       event.preventDefault();
-      if (saving || !editable) return;
+      if (saving || !editable || byId("saveModels").disabled) return;
       maskKeys();
       saving = true;
       const button = document.getElementById("saveModels");
@@ -413,7 +577,14 @@ export function mountModelSettings() {
         });
         passwordClear();
         render(result);
-        status("已保存到本机");
+        status(
+          profiles.embedding.key_action !== "keep" ||
+            profiles.embedding.model_name !==
+              data.profiles.embedding.model_name ||
+            profiles.embedding.base_url !== data.profiles.embedding.base_url
+            ? "已保存，向量模型将在服务重启后生效。"
+            : "已保存，下次新任务生效。",
+        );
         document.dispatchEvent(new CustomEvent("research:models-saved"));
       } catch (error) {
         passwordClear();
@@ -447,8 +618,19 @@ export function mountModelSettings() {
     passwordClear();
     if (current) render(current);
   };
-  addEventListener("hashchange", () => {
-    if (location.hash !== "#settings") lock();
+  addEventListener("hashchange", (event) => {
+    if (
+      location.hash === "#settings" ||
+      location.hash.startsWith("#settings/")
+    ) {
+      switchSection(sectionFromHash());
+    } else if (
+      !event.oldURL ||
+      new URL(event.oldURL).hash.startsWith("#settings")
+    ) {
+      lock();
+      status("");
+    }
   });
-  addEventListener("pagehide", lock, { once: true });
+  addEventListener("pagehide", lock);
 }

@@ -1,161 +1,78 @@
-<p align="center">
-  <img src="logo.png" width="360" alt="Research Copilot Agent" />
-</p>
+# Research Copilot
 
-<h1 align="center">Research Copilot Agent</h1>
-<p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
-<p align="center">面向本地论文研究的 AI 工作台：资料检索、流式回答与可控的 Agent 执行。</p>
+[English](README.md) · [快速启动](#快速启动) · [实测结果](#实测结果) · [开发指南](docs/development.md)
 
-Research Copilot Agent 将 PDF 知识库、OpenAI-compatible 模型和工具调用放在同一条研究流程中。
-你可以导入论文、直接提问；Agent 按需检索资料或调用工具，执行状态、预算和异常可在 Inspector 中检查。
+一款在本机运行的桌面网页工具，帮你读论文、对比实验结果、回到 PDF 核对原文。上传几篇论文，在同一段对话里提问和整理数据，点一下分数就能看到它在原表中的位置。
 
-项目面向**个人研究与可信私有环境中的单进程部署**，默认仅监听本机。
+![浏览器实录，Research Copilot 首页轨道动画](docs/screenshots/home.gif)
 
-## 能做什么
+## 从一个分数回到原表
 
-- **论文入库**：浏览器导入 PDF，按内容去重，建立页码、片段和相邻关系；也可用 CLI 批量建库。
-- **统一研究入口**：一个对话入口完成提问、按需检索与工具调用；支持流式 Markdown、代码与公式，结果可导出 Markdown。
-- **多通道检索**：BM25、本地哈希近似匹配、可选 Embedding 向量检索，以及加权 RRF 融合。
-- **模型路由**：依据本地规则与轻量路由器选择 simple / complex 模型配置，不额外调用模型进行路由。
-- **可控执行**：显式状态机、安全节点暂停/恢复、取消、工具确认和 Checkpoint。
-- **资源管理**：步数、Token、估算费用、时长、模型与工具调用次数预算；接近上限时收缩策略。
-- **动态上下文**：按预算组装工作集，将低优先级历史和大工具结果卸载到 SQLite，通过 `recall_context` 恢复。
-- **运行可观测性**：Event Bus、Hook/Middleware、结构化 Trace、真实 Usage 与客户端流式延迟；Web Inspector 实时更新。
+BERT BASE 在 CoLA 上的 **52.1** 是开发集还是测试集结果？它和 BERT LARGE 的 **60.5** 能直接相减吗？
 
-默认工具包括知识检索、受限数学计算和抽取式文本总结。上下文恢复工具由 Runtime 注册。
+输入 `查原表 CoLA`，勾选两行，点击 **52.1**。右侧会打开 [BERT 论文第 6 页](https://arxiv.org/pdf/1810.04805#page=6)，高亮表 1 的对应单元格。核对数据划分、指标、单位和实验设置后，可以计算差值，也可以把证据导出为 CSV。
 
-## 快速开始
+![左侧选择 BERT BASE 和 BERT LARGE，右侧 PDF 高亮原表中的 52.1](docs/screenshots/compare.png)
 
-需要 Python 3.9+。应用启动不需要 Node.js；前端静态资源已包含在仓库中。界面统一使用浅色主题。
+**深度研究**　每个对话有独立的论文、索引、消息和任务。在输入框点击 **＋** 上传 PDF，接着提问、生成实验对比表或整理带引用的报告。也可以建立项目，为多个对话设置共同的研究背景。
+
+**论文阅读器**　阅读器有独立的论文库。选中原文就能就地写批注、翻译，或只围绕当前论文提问。中英翻译在支持该功能的浏览器本机完成，首次使用可能需要下载语言包，不支持时不会转发到云端。
+
+![在 BERT 摘要中划选原文并就地记录批注](docs/screenshots/reader.png)
+
+## 快速启动
+
+建议使用 Python 3.12。仓库已包含编译好的网页资源，直接运行无需安装 Node.js。
 
 ```bash
+git clone https://github.com/zhengxun-lee/research-copilot-agent.git
+cd research-copilot-agent
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python web_app.py
 ```
 
-打开 **http://127.0.0.1:7860**，在 **设置 → 模型连接** 中配置模型名称、接口地址与 API Key。
-默认模型、快速模型（Simple）、深度模型（Complex）与向量模型（Embedding）可分别设置。
-关闭自动路由时显示默认模型，开启后显示其余档位。点击“编辑”修改连接，保存后用于下一次新任务。
-密钥支持掩码展示、眼睛按钮显隐与替换；保存到权限为 `0600` 的本机文件，未加密。
-完整规则见[模型与密钥设置](docs/configuration.md#网页模型设置)。
+打开 [127.0.0.1:7860](http://127.0.0.1:7860)。
 
-Windows 使用 `.venv\Scripts\activate` 激活虚拟环境；网页模型保存仅支持具备 POSIX 文件权限的系统，Windows 请使用本地配置文件。
+1. 进入「深度研究」，点击 **＋** 上传带文字层的 PDF。可以直接用 [BERT 论文](https://arxiv.org/pdf/1810.04805) 试一遍。
+2. 等待导入完成，发送 `查原表 CoLA`，点击 **52.1**。阅读、批注、检索和原表查数都无需模型密钥。
+3. 在「设置 → 对话模型」配置兼容 OpenAI 接口的服务，即可生成回答和报告。没有上传论文时也能直接提问。
 
-手动配置时，新建 **`config.local.yaml`** 并填写供应商信息。下面是 DeepSeek 示例：
+使用远程模型时，问题、相关原文和对话上下文可能发送给服务商。处理私有材料前请查看[配置与数据存储](docs/configuration.md)。当前版本面向本机单用户，未提供账号鉴权，请保留默认的本机监听地址。
 
-```yaml
-api:
-  model_name: deepseek-chat
-  api_key: "你的 API Key"
-  base_url: https://api.deepseek.com
-  simple:
-    model_name: deepseek-chat
-    api_key: ""
-    base_url: https://api.deepseek.com
-  complex:
-    model_name: deepseek-reasoner
-    api_key: ""
-    base_url: https://api.deepseek.com
-```
+## 实测结果
 
-也可使用其他 OpenAI-compatible Chat Completions 服务，但应同时修改模型名与地址，并确认其流式工具调用兼容性。
-本地配置已被 Git 忽略；不要将真实凭据写入受版本控制的文件。
+在 5 篇公开论文的 60 个 GLUE 表格定位任务中，**56 项唯一定位正确，4 项有多个候选**，全部候选集合均包含标注单元格。测试未调用模型。这是一个小型开发集，扫描件、合并表头和跨页表格仍需人工核验。
 
-网页保存的聊天模型配置下一次新任务生效；修改检索、向量连接或其他服务端配置后需要重启。
+另一组测试将 842 个文本片段写入同一个 SQLite FTS5 索引，每次指定其中一篇论文检索。60 条查询在三种条件下的前 6 条结果和顺序完全一致，均包含目标页。
 
-### 完成一次论文研究
+| 本地检索，每种条件各 600 次 | 中位耗时 | P95 |
+| --- | ---: | ---: |
+| 原 BM25，按论文 ID 过滤 | 0.705 毫秒 | 0.934 毫秒 |
+| 限定论文行号范围，缓存未命中 | 0.573 毫秒 | 0.769 毫秒 |
+| 立即重复相同查询，缓存命中 | 0.062 毫秒 | 0.092 毫秒 |
 
-1. 进入 **知识库**，点击“导入论文 PDF”。
-2. 在文档列表确认论文已导入，可按标题筛选或删除。
-3. 在工作台直接提问；需要本地依据时，明确要求检索已导入论文。
-4. 展开回答下方的“执行详情”检查实际工具结果、状态和预算；回答完成后可复制或导出。
-
-单个 PDF 限制为 20 MiB / 500 页。扫描件需要先做 OCR；加密、损坏或没有文字的文件会明确报错。
-提问时可指定论文题目，当前不提供强制单篇文档检索隔离；仍需核对模型引用是否正确。
-
-### CLI
+计时不含 PDF 解析、建索引、HTTP 和模型生成。[测试方法与环境](docs/benchmarks/README.md) · [检索结果](docs/benchmarks/search-run.json) · [逐题查数记录](docs/benchmarks/evidence-run.json)
 
 ```bash
-python main.py
-# 批量导入本地 PDF
-python -m ingest --pdf-dir data/pdfs --output data/knowledge_base.json
+python scripts/benchmark_evidence.py --download
+python scripts/benchmark_search.py
 ```
 
-交互命令：`/help`、`/config`、`/route`、`/reset`、`/clear`、`exit`。
-批量导入时显式指定路径；Web 和 CLI 使用同一个知识库文件时，不要并行写入。
+第一条命令下载并校验 5 篇论文，保存到 `artifacts/papers/`。两项评测都在 `artifacts/` 下生成结果，不会写入个人论文库。
 
-## 配置与运行边界
+## 参与开发
 
-- Web / 对话 CLI 先加载 `config.yaml`，再加载可选的 `config.local.yaml`；后加载的非空值覆盖默认值。
-- YAML 支持 `${ENV_NAME}` 引用；单纯创建 `.env` **不会自动加载**。完整说明见 [配置指南](docs/configuration.md)。
-- 默认使用 BM25，不需要 Embedding Key；`semantic` 是本地哈希近似匹配，不等同于预训练语义模型。
-- 默认请求流式返回。供应商不支持时可设置 `RESEARCH_COPILOT_STREAMING=0`；不支持流式 Usage 选项时设置 `RESEARCH_COPILOT_STREAM_USAGE=0`。
-- 暂停发生在安全节点；取消会阻止后续工具调度，并尽力关闭客户端连接，不能保证供应商停止生成或计费。
-- Trace / Checkpoint 可持久化，但 Web 会话注册表仍在进程内，重启后不自动恢复整个浏览器工作区。
-- 当前没有公共部署所需的身份认证、租户隔离、跨进程写锁、后台导入队列与 OCR。
-
-回答内可查看执行详情；历史查询、轨迹导出和受控分支由底层 API 提供。
-
-## 项目结构
-
-```text
-agent/               Runtime、上下文、预算、恢复、Checkpoint、Trace
-llm/                 模型客户端、流式协议聚合与 Prompt
-routing/             simple / complex 路由与模型配置选择
-semantic_router/     当前路由器依赖的本地轻量实现
-retrievers/          BM25、哈希、向量与混合检索
-tools/               工具定义、注册、校验与上下文恢复
-ingest/              PDF 解析、切分、建库与 Web 导入
-web/                 可直接由 Python 服务的前端与静态资源
-frontend/            需要打包的第三方图表源码入口
-scripts/             前端构建、语法检查与上下文基准
-tests/               Python / Node 自动化测试
-docs/                架构、配置、方法设计与开发说明
-design-reference/    当前 Stitch 设计参考；不进入运行时
-web_app.py           HTTP 服务入口
-web_runtime.py       Web 任务监督与 SSE 事件历史
-main.py              对话 CLI 入口
-config.yaml          可提交的默认配置
-config.local.yaml    私有覆盖配置（不提交）
-```
-
-## 开发与验证
+Python 服务直接加载 `web/` 下的网页资源，深度研究和阅读器的 React、TypeScript 源码在 `frontend/projects/`。重新构建可使用 Node.js 24.15 及以上的 24.x 版本。
 
 ```bash
 python -m pip install -e ".[dev]"
-python -m pytest
-
-# 仅修改前端或重建资源时需要 Node.js，版本要求见 package.json
 npm ci
-npm test
+make build-web
 npm run check
-npm run build:console
+npm test
+python -m pytest -q
 ```
 
-自动化测试覆盖 Runtime、上下文换入换出、流式内容与工具参数聚合、取消/超时、预算结算、Trace、PDF 导入和前端交互。
-测试中的模型协议 fixture 与合成文档只用于测试，不用于伪造产品运行效果。测试不要求真实 API Key；联网验证会产生供应商费用。
-
-可复现上下文基准：
-
-```bash
-mkdir -p artifacts
-python scripts/benchmark_context.py > artifacts/context-benchmark.json
-```
-
-该基准使用受控本地负载，输出估算上下文占用、指定信息保留/恢复情况和本地耗时；不测量真实模型任务成功率。
-
-## 文档
-
-- [配置指南](docs/configuration.md)：模型、检索、私有配置与数据存储。
-- [系统架构](docs/architecture.md)：模块边界、数据流、执行约束与前端组织。
-- [理论与方法设计](docs/methods.md)：Working Set 上下文、预算、流式工具安全，以及创新主张的证据边界。
-- [开发指南](docs/development.md)：测试、扩展、资源构建与发布检查。
-- [基准说明](docs/benchmarks/README.md)：可复现运行方式、测量口径与结果解释。
-
-## 第三方资源与许可
-
-Geist 字体使用 SIL OFL，Apache ECharts 使用 Apache-2.0，KaTeX 使用 MIT；相应 LICENSE / NOTICE 随静态资源保留。
-本仓库尚未指定项目整体许可证，第三方资源许可证不自动授予本项目代码的使用许可。
+[系统架构](docs/architecture.md) · [检索与路由](docs/methods.md) · [评测细节](docs/benchmarks/evidence.md) · [开发与维护](docs/development.md)

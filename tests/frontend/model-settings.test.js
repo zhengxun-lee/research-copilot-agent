@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
+import { readFileSync } from "node:fs";
 import { mountModelSettings } from "../../web/components/model-settings.js";
 
 test("model editor edits directly, acquires nonce only on save, and never persists secrets in browser", async () => {
-  const dom = new JSDOM(
-    '<div id="modelSettings"></div><p id="modelSettingsStatus"></p><section id="modelBudgetPanel" hidden><form id="budgetForm"><input name="max_steps" value="10" type="number" min="1"></form><button id="saveBudget" type="button">保存预算</button></section>',
-    { url: "http://localhost/#settings" },
-  );
+  const dom = new JSDOM(readFileSync("web/index.html", "utf8"), {
+    url: "http://localhost/#settings",
+  });
   const w = dom.window;
   w.HTMLElement.prototype.scrollIntoView = () => {};
   for (const key of [
@@ -59,7 +59,11 @@ test("model editor edits directly, acquires nonce only on save, and never persis
   };
   const originalBudgetForm = document.getElementById("budgetForm");
   let budgetSaved = 0;
-  document.getElementById("saveBudget").onclick = () => budgetSaved++;
+  document.getElementById("saveBudget").onclick = (event) => {
+    event.preventDefault();
+    budgetSaved++;
+  };
+  document.querySelector('[data-view="settings"]').hidden = false;
   mountModelSettings();
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(document.getElementById("saveModels").disabled, true);
@@ -73,24 +77,38 @@ test("model editor edits directly, acquires nonce only on save, and never persis
   assert.equal(calls.length, 1);
   assert.equal(document.getElementById("modelBudgetPanel").hidden, true);
   assert.equal(originalBudgetForm.parentElement.closest("form"), null);
-  const visibleRoles = () =>
-    [...document.querySelectorAll(".connection-card:not([hidden])")].map(
-      (card) => card.dataset.connection,
-    );
-  assert.deepEqual(visibleRoles(), [
-    "embedding",
-    "simple",
-    "complex",
-  ]);
-  assert.equal(document.querySelector('[data-connection="embedding"]').closest("section").getAttribute("aria-labelledby"), "retrievalSettingsTitle");
-  const defaultKey = document.getElementById("editDefaultKey");
+  function visibleRoles() {
+    return [...document.querySelectorAll(".model-row")]
+      .filter((row) => !row.closest("[hidden]"))
+      .map((row) => row.dataset.connection);
+  }
+  const visit = async (path) => {
+    location.hash = path;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  };
+  assert.deepEqual(visibleRoles(), ["default", "simple", "complex"]);
+  assert.match(
+    document.getElementById("paperModelPath").textContent,
+    /深度模型 complex/,
+  );
+  await visit("#settings/retrieval");
+  assert.deepEqual(visibleRoles(), ["embedding"]);
+  assert.equal(
+    document
+      .querySelector('[data-connection="embedding"]')
+      .closest("section")
+      .getAttribute("aria-labelledby"),
+    "retrievalSettingsTitle",
+  );
+  await visit("#settings");
+  const defaultKey = document.getElementById("profile-tab-default");
   assert.equal(defaultKey.hidden, false);
   defaultKey.click();
   assert.equal(document.getElementById("profile-panel-default").hidden, false);
   document.getElementById("backToModels").click();
   assert.equal(document.activeElement, defaultKey);
   document.getElementById("modelRouterEnabled").click();
-  assert.deepEqual(visibleRoles(), ["embedding", "default"]);
+  assert.deepEqual(visibleRoles(), ["default"]);
   assert.equal(document.getElementById("saveModels").disabled, false);
   assert.equal(document.getElementById("modelRouterEnabled").checked, false);
   assert.equal(
@@ -104,22 +122,15 @@ test("model editor edits directly, acquires nonce only on save, and never persis
     /未保存/,
   );
   assert.equal(document.getElementById("modelConnectionEditor").hidden, true);
-  assert.equal(document.querySelectorAll(".connection-card").length, 4);
+  assert.equal(document.querySelectorAll(".model-row").length, 4);
   document.getElementById("modelRouterEnabled").click();
-  assert.deepEqual(visibleRoles(), [
-    "embedding",
-    "simple",
-    "complex",
-  ]);
+  assert.deepEqual(visibleRoles(), ["default", "simple", "complex"]);
+  assert.equal(document.getElementById("saveModels").disabled, true);
   document.getElementById("profile-tab-simple").click();
   assert.equal(document.getElementById("modelConnectionList").hidden, true);
   assert.equal(document.getElementById("modelConnectionEditor").hidden, false);
-  assert.equal(document.getElementById("modelBudgetPanel").hidden, false);
-  assert.ok(
-    document
-      .getElementById("modelBudgetPanel")
-      .closest(".model-console.is-editing"),
-  );
+  assert.equal(document.getElementById("modelBudgetPanel").hidden, true);
+  assert.equal(originalBudgetForm.closest("#modelSettingsForm"), null);
   originalBudgetForm.querySelector("input").value = "17";
   const field = document.querySelector("[data-profile=simple]");
   field.querySelector("[name=model_name]").value = "changed-model";
@@ -130,7 +141,7 @@ test("model editor edits directly, acquires nonce only on save, and never persis
   assert.equal(document.getElementById("modelConnectionEditor").hidden, true);
   assert.equal(document.getElementById("modelBudgetPanel").hidden, true);
   document.getElementById("profile-tab-complex").click();
-  assert.equal(document.getElementById("modelBudgetPanel").hidden, false);
+  assert.equal(document.getElementById("modelBudgetPanel").hidden, true);
   assert.equal(originalBudgetForm.querySelector("input").value, "17");
   assert.equal(document.getElementById("profile-panel-complex").hidden, false);
   assert.equal(document.getElementById("profile-panel-simple").hidden, true);
@@ -145,7 +156,7 @@ test("model editor edits directly, acquires nonce only on save, and never persis
   assert.equal(field.querySelector("[name=model_name]").value, "changed-model");
   document.getElementById("backToModels").click();
   document.getElementById("modelRouterEnabled").click();
-  assert.deepEqual(visibleRoles(), ["embedding", "default"]);
+  assert.deepEqual(visibleRoles(), ["default"]);
   document.getElementById("modelRouterEnabled").click();
   document.getElementById("profile-tab-simple").click();
   assert.equal(field.querySelector("[name=model_name]").value, "changed-model");
@@ -169,6 +180,10 @@ test("model editor edits directly, acquires nonce only on save, and never persis
   assert.equal(action.value, "clear");
   field.querySelector('[data-key-action="inherit"]').click();
   assert.equal(action.value, "inherit");
+  assert.equal(field.querySelector(".private-key").hidden, true);
+  field.querySelector('[data-key-action="inherit"]').click();
+  assert.equal(field.querySelector(".private-key").hidden, false);
+  assert.equal(action.value, "keep");
   assert.equal(field.querySelector('[data-key-action="keep"]'), null);
   field.querySelector("[name=api_key]").value = "unit-private-key";
   field
@@ -196,11 +211,17 @@ test("model editor edits directly, acquires nonce only on save, and never persis
   assert.equal(originalBudgetForm.querySelector("input").value, "17");
   document.dispatchEvent(new w.CustomEvent("research:edit-budget"));
   assert.equal(document.getElementById("modelBudgetPanel").hidden, false);
-  assert.equal(document.getElementById("profile-panel-default").hidden, false);
+  assert.equal(document.getElementById("modelPane").hidden, true);
+  assert.equal(document.getElementById("modelConnectionEditor").hidden, true);
   document.getElementById("saveBudget").click();
+  await visit("#settings/budget");
+  await visit("#settings");
   assert.equal(budgetSaved, 1);
   assert.equal(localStorage.length, 0);
-  assert.equal(document.querySelector("[name=api_key]").value, "*****************");
+  assert.equal(
+    document.querySelector("[name=api_key]").value,
+    "*****************",
+  );
   assert.equal(document.getElementById("saveModels").disabled, true);
   assert.equal(document.body.textContent.includes("unit-private-key"), false);
   assert.equal(document.querySelector("[data-profile=simple]").disabled, false);

@@ -1,3 +1,5 @@
+from unittest.mock import Mock
+
 from llm.client import LLMClient
 from routing import ComplexityModelRouter
 
@@ -56,50 +58,26 @@ def test_model_router_can_be_disabled():
 
 
 def test_llm_client_accepts_per_request_model():
-    class FakeCompletions:
-        def __init__(self):
-            self.kwargs = None
-
-        def create(self, **kwargs):
-            self.kwargs = kwargs
-            return "ok"
-
-    class FakeClient:
-        def __init__(self):
-            self.chat = type("Chat", (), {})()
-            self.chat.completions = FakeCompletions()
-
-    fake_client = FakeClient()
+    fake_client = Mock()
+    fake_client.chat.completions.create.return_value = "ok"
     client = LLMClient(api_key="test-key", base_url="https://example.com")
     client._clients[("test-key", "https://example.com")] = fake_client
 
     result = client.chat(messages=[{"role": "user", "content": "hello"}], model_name="chosen-model")
 
     assert result == "ok"
-    assert fake_client.chat.completions.kwargs["model"] == "chosen-model"
+    assert fake_client.chat.completions.create.call_args.kwargs["model"] == "chosen-model"
+
+
+def _mock_openai(monkeypatch, response):
+    factory = Mock()
+    factory.return_value.chat.completions.create.return_value = response
+    monkeypatch.setattr("llm.client.OpenAI", factory)
+    return factory
 
 
 def test_llm_client_accepts_per_request_api_profile(monkeypatch):
-    created = []
-
-    class FakeCompletions:
-        def __init__(self):
-            self.kwargs = None
-
-        def create(self, **kwargs):
-            self.kwargs = kwargs
-            return "ok"
-
-    class FakeOpenAI:
-        def __init__(self, api_key=None, base_url=None, max_retries=None):
-            assert max_retries == 0
-            self.api_key = api_key
-            self.base_url = base_url
-            self.chat = type("Chat", (), {})()
-            self.chat.completions = FakeCompletions()
-            created.append(self)
-
-    monkeypatch.setattr("llm.client.OpenAI", FakeOpenAI)
+    factory = _mock_openai(monkeypatch, "ok")
     client = LLMClient(api_key="default-key", base_url="https://default.example.com")
 
     result = client.chat(
@@ -110,28 +88,12 @@ def test_llm_client_accepts_per_request_api_profile(monkeypatch):
     )
 
     assert result == "ok"
-    assert created[-1].api_key == "route-key"
-    assert created[-1].base_url == "https://route.example.com"
-    assert created[-1].chat.completions.kwargs["model"] == "chosen-model"
+    factory.assert_called_with(api_key="route-key", base_url="https://route.example.com", max_retries=0)
+    assert factory.return_value.chat.completions.create.call_args.kwargs["model"] == "chosen-model"
 
 
 def test_llm_client_allows_route_profile_without_default_key(monkeypatch):
-    created = []
-
-    class FakeCompletions:
-        def create(self, **kwargs):
-            return kwargs["model"]
-
-    class FakeOpenAI:
-        def __init__(self, api_key=None, base_url=None, max_retries=None):
-            assert max_retries == 0
-            self.api_key = api_key
-            self.base_url = base_url
-            self.chat = type("Chat", (), {})()
-            self.chat.completions = FakeCompletions()
-            created.append(self)
-
-    monkeypatch.setattr("llm.client.OpenAI", FakeOpenAI)
+    factory = _mock_openai(monkeypatch, "route-model")
     client = LLMClient(api_key="", base_url="https://default.example.com")
 
     result = client.chat(
@@ -142,4 +104,5 @@ def test_llm_client_allows_route_profile_without_default_key(monkeypatch):
     )
 
     assert result == "route-model"
-    assert created[-1].api_key == "route-key"
+    factory.assert_called_with(api_key="route-key", base_url="https://route.example.com", max_retries=0)
+    assert factory.return_value.chat.completions.create.call_args.kwargs["model"] == "route-model"

@@ -1,0 +1,996 @@
+{
+  "summary": {
+    "n": 60,
+    "pdfplumber": "0.11.11",
+    "pypdf": "7.4.2",
+    "bm25_page_hit": 60,
+    "bm25_page_and_number": 12,
+    "table_hit": 60,
+    "correct": 56,
+    "missing": 0,
+    "ambiguous": 4,
+    "wrong": 0
+  },
+  "cases": [
+    {
+      "paper": "BERT",
+      "query": "OpenAI GPT GLUE test CoLA",
+      "expected": 45.4,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "45.4"
+        }
+      ]
+    },
+    {
+      "paper": "BERT",
+      "query": "OpenAI GPT GLUE test QNLI",
+      "expected": 87.4,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "87.4"
+        }
+      ]
+    },
+    {
+      "paper": "BERT",
+      "query": "OpenAI GPT GLUE test RTE",
+      "expected": 56.0,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "56.0"
+        }
+      ]
+    },
+    {
+      "paper": "BERT",
+      "query": "OpenAI GPT GLUE test MRPC",
+      "expected": 82.3,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "82.3"
+        }
+      ]
+    },
+    {
+      "paper": "BERT",
+      "query": "BERT-base GLUE test CoLA",
+      "expected": 52.1,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "52.1"
+        }
+      ]
+    },
+    {
+      "paper": "BERT",
+      "query": "BERT-base GLUE test QNLI",
+      "expected": 90.5,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "90.5"
+        }
+      ]
+    },
+    {
+      "paper": "BERT",
+      "query": "BERT-base GLUE test RTE",
+      "expected": 66.4,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "66.4"
+        }
+      ]
+    },
+    {
+      "paper": "BERT",
+      "query": "BERT-base GLUE test MRPC",
+      "expected": 88.9,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "88.9"
+        }
+      ]
+    },
+    {
+      "paper": "BERT",
+      "query": "BERT-large GLUE test CoLA",
+      "expected": 60.5,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "60.5"
+        }
+      ]
+    },
+    {
+      "paper": "BERT",
+      "query": "BERT-large GLUE test QNLI",
+      "expected": 92.7,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "92.7"
+        }
+      ]
+    },
+    {
+      "paper": "BERT",
+      "query": "BERT-large GLUE test RTE",
+      "expected": 70.1,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "70.1"
+        }
+      ]
+    },
+    {
+      "paper": "BERT",
+      "query": "BERT-large GLUE test MRPC",
+      "expected": 89.3,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "89.3"
+        }
+      ]
+    },
+    {
+      "paper": "RoBERTa",
+      "query": "BERT-large GLUE dev CoLA",
+      "expected": 60.6,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 8,
+          "table": "5",
+          "value": "60.6"
+        }
+      ]
+    },
+    {
+      "paper": "RoBERTa",
+      "query": "BERT-large GLUE dev QNLI",
+      "expected": 92.3,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 8,
+          "table": "5",
+          "value": "92.3"
+        }
+      ]
+    },
+    {
+      "paper": "RoBERTa",
+      "query": "BERT-large GLUE dev RTE",
+      "expected": 70.4,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 8,
+          "table": "5",
+          "value": "70.4"
+        }
+      ]
+    },
+    {
+      "paper": "RoBERTa",
+      "query": "BERT-large GLUE dev MRPC",
+      "expected": 88.0,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 8,
+          "table": "5",
+          "value": "88.0"
+        }
+      ]
+    },
+    {
+      "paper": "RoBERTa",
+      "query": "RoBERTa GLUE dev CoLA",
+      "expected": 68.0,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 8,
+          "table": "5",
+          "value": "68.0"
+        }
+      ]
+    },
+    {
+      "paper": "RoBERTa",
+      "query": "RoBERTa GLUE dev QNLI",
+      "expected": 94.7,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 8,
+          "table": "5",
+          "value": "94.7"
+        }
+      ]
+    },
+    {
+      "paper": "RoBERTa",
+      "query": "RoBERTa GLUE dev RTE",
+      "expected": 86.6,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 8,
+          "table": "5",
+          "value": "86.6"
+        }
+      ]
+    },
+    {
+      "paper": "RoBERTa",
+      "query": "RoBERTa GLUE dev MRPC",
+      "expected": 90.9,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 8,
+          "table": "5",
+          "value": "90.9"
+        }
+      ]
+    },
+    {
+      "paper": "RoBERTa",
+      "query": "RoBERTa GLUE test CoLA",
+      "expected": 67.8,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 8,
+          "table": "5",
+          "value": "67.8"
+        }
+      ]
+    },
+    {
+      "paper": "RoBERTa",
+      "query": "RoBERTa GLUE test QNLI",
+      "expected": 98.9,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 8,
+          "table": "5",
+          "value": "98.9"
+        }
+      ]
+    },
+    {
+      "paper": "RoBERTa",
+      "query": "RoBERTa GLUE test RTE",
+      "expected": 88.2,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 8,
+          "table": "5",
+          "value": "88.2"
+        }
+      ]
+    },
+    {
+      "paper": "RoBERTa",
+      "query": "RoBERTa GLUE test MRPC",
+      "expected": 92.3,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 8,
+          "table": "5",
+          "value": "92.3"
+        }
+      ]
+    },
+    {
+      "paper": "ALBERT",
+      "query": "ALBERT (1M) GLUE dev CoLA",
+      "expected": 68.7,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 9,
+          "table": "9",
+          "value": "68.7"
+        }
+      ]
+    },
+    {
+      "paper": "ALBERT",
+      "query": "ALBERT (1M) GLUE dev QNLI",
+      "expected": 95.2,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 9,
+          "table": "9",
+          "value": "95.2"
+        }
+      ]
+    },
+    {
+      "paper": "ALBERT",
+      "query": "ALBERT (1M) GLUE dev RTE",
+      "expected": 88.1,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 9,
+          "table": "9",
+          "value": "88.1"
+        }
+      ]
+    },
+    {
+      "paper": "ALBERT",
+      "query": "ALBERT (1M) GLUE dev MRPC",
+      "expected": 90.2,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 9,
+          "table": "9",
+          "value": "90.2"
+        }
+      ]
+    },
+    {
+      "paper": "ALBERT",
+      "query": "ALBERT (1.5M) GLUE dev CoLA",
+      "expected": 71.4,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 9,
+          "table": "9",
+          "value": "71.4"
+        }
+      ]
+    },
+    {
+      "paper": "ALBERT",
+      "query": "ALBERT (1.5M) GLUE dev QNLI",
+      "expected": 95.3,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 9,
+          "table": "9",
+          "value": "95.3"
+        }
+      ]
+    },
+    {
+      "paper": "ALBERT",
+      "query": "ALBERT (1.5M) GLUE dev RTE",
+      "expected": 89.2,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 9,
+          "table": "9",
+          "value": "89.2"
+        }
+      ]
+    },
+    {
+      "paper": "ALBERT",
+      "query": "ALBERT (1.5M) GLUE dev MRPC",
+      "expected": 90.9,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 9,
+          "table": "9",
+          "value": "90.9"
+        }
+      ]
+    },
+    {
+      "paper": "ALBERT",
+      "query": "ALBERT GLUE test CoLA",
+      "expected": 69.1,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 9,
+          "table": "9",
+          "value": "69.1"
+        }
+      ]
+    },
+    {
+      "paper": "ALBERT",
+      "query": "ALBERT GLUE test QNLI",
+      "expected": 99.2,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 9,
+          "table": "9",
+          "value": "99.2"
+        }
+      ]
+    },
+    {
+      "paper": "ALBERT",
+      "query": "ALBERT GLUE test RTE",
+      "expected": 89.2,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 9,
+          "table": "9",
+          "value": "89.2"
+        }
+      ]
+    },
+    {
+      "paper": "ALBERT",
+      "query": "ALBERT GLUE test MRPC",
+      "expected": 93.4,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 9,
+          "table": "9",
+          "value": "93.4"
+        }
+      ]
+    },
+    {
+      "paper": "ELECTRA",
+      "query": "ELECTRA-400K GLUE dev CoLA",
+      "expected": 69.3,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 7,
+          "table": "2",
+          "value": "69.3"
+        }
+      ]
+    },
+    {
+      "paper": "ELECTRA",
+      "query": "ELECTRA-400K GLUE dev QNLI",
+      "expected": 94.5,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 7,
+          "table": "2",
+          "value": "94.5"
+        }
+      ]
+    },
+    {
+      "paper": "ELECTRA",
+      "query": "ELECTRA-400K GLUE dev RTE",
+      "expected": 86.8,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 7,
+          "table": "2",
+          "value": "86.8"
+        }
+      ]
+    },
+    {
+      "paper": "ELECTRA",
+      "query": "ELECTRA-400K GLUE dev MRPC",
+      "expected": 90.6,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 7,
+          "table": "2",
+          "value": "90.6"
+        }
+      ]
+    },
+    {
+      "paper": "ELECTRA",
+      "query": "ELECTRA-1.75M GLUE dev CoLA",
+      "expected": 69.1,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 7,
+          "table": "2",
+          "value": "69.1"
+        }
+      ]
+    },
+    {
+      "paper": "ELECTRA",
+      "query": "ELECTRA-1.75M GLUE dev QNLI",
+      "expected": 95.0,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 7,
+          "table": "2",
+          "value": "95.0"
+        }
+      ]
+    },
+    {
+      "paper": "ELECTRA",
+      "query": "ELECTRA-1.75M GLUE dev RTE",
+      "expected": 88.0,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 7,
+          "table": "2",
+          "value": "88.0"
+        }
+      ]
+    },
+    {
+      "paper": "ELECTRA",
+      "query": "ELECTRA-1.75M GLUE dev MRPC",
+      "expected": 90.8,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 7,
+          "table": "2",
+          "value": "90.8"
+        }
+      ]
+    },
+    {
+      "paper": "ELECTRA",
+      "query": "BERT GLUE dev CoLA",
+      "expected": 60.6,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 7,
+          "table": "2",
+          "value": "60.6"
+        }
+      ]
+    },
+    {
+      "paper": "ELECTRA",
+      "query": "BERT GLUE dev QNLI",
+      "expected": 92.3,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 7,
+          "table": "2",
+          "value": "92.3"
+        }
+      ]
+    },
+    {
+      "paper": "ELECTRA",
+      "query": "BERT GLUE dev RTE",
+      "expected": 70.4,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 7,
+          "table": "2",
+          "value": "70.4"
+        }
+      ]
+    },
+    {
+      "paper": "ELECTRA",
+      "query": "BERT GLUE dev MRPC",
+      "expected": 88.0,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": false,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 7,
+          "table": "2",
+          "value": "88.0"
+        }
+      ]
+    },
+    {
+      "paper": "DeBERTa",
+      "query": "DeBERTa-large GLUE dev CoLA",
+      "expected": 70.5,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": true,
+      "table_hit": true,
+      "status": "ambiguous",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "70.5"
+        },
+        {
+          "page": 19,
+          "table": "12",
+          "value": "70.5"
+        }
+      ]
+    },
+    {
+      "paper": "DeBERTa",
+      "query": "DeBERTa-large GLUE dev QNLI",
+      "expected": 95.3,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": true,
+      "table_hit": true,
+      "status": "ambiguous",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "95.3"
+        },
+        {
+          "page": 19,
+          "table": "12",
+          "value": "95.3"
+        }
+      ]
+    },
+    {
+      "paper": "DeBERTa",
+      "query": "DeBERTa-large GLUE dev RTE",
+      "expected": 88.3,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": true,
+      "table_hit": true,
+      "status": "ambiguous",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "88.3"
+        },
+        {
+          "page": 19,
+          "table": "12",
+          "value": "88.3"
+        }
+      ]
+    },
+    {
+      "paper": "DeBERTa",
+      "query": "DeBERTa-large GLUE dev MRPC",
+      "expected": 91.9,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": true,
+      "table_hit": true,
+      "status": "ambiguous",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "91.9"
+        },
+        {
+          "page": 19,
+          "table": "12",
+          "value": "91.9"
+        }
+      ]
+    },
+    {
+      "paper": "DeBERTa",
+      "query": "RoBERTa-large GLUE dev CoLA",
+      "expected": 68.0,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": true,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "68.0"
+        }
+      ]
+    },
+    {
+      "paper": "DeBERTa",
+      "query": "RoBERTa-large GLUE dev QNLI",
+      "expected": 93.9,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": true,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "93.9"
+        }
+      ]
+    },
+    {
+      "paper": "DeBERTa",
+      "query": "RoBERTa-large GLUE dev RTE",
+      "expected": 86.6,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": true,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "86.6"
+        }
+      ]
+    },
+    {
+      "paper": "DeBERTa",
+      "query": "RoBERTa-large GLUE dev MRPC",
+      "expected": 90.9,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": true,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "90.9"
+        }
+      ]
+    },
+    {
+      "paper": "DeBERTa",
+      "query": "ELECTRA-large GLUE dev CoLA",
+      "expected": 69.1,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": true,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "69.1"
+        }
+      ]
+    },
+    {
+      "paper": "DeBERTa",
+      "query": "ELECTRA-large GLUE dev QNLI",
+      "expected": 95.0,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": true,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "95.0"
+        }
+      ]
+    },
+    {
+      "paper": "DeBERTa",
+      "query": "ELECTRA-large GLUE dev RTE",
+      "expected": 88.0,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": true,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "88.0"
+        }
+      ]
+    },
+    {
+      "paper": "DeBERTa",
+      "query": "ELECTRA-large GLUE dev MRPC",
+      "expected": 90.8,
+      "bm25_page_hit": true,
+      "bm25_page_and_number": true,
+      "table_hit": true,
+      "status": "correct",
+      "candidates": [
+        {
+          "page": 6,
+          "table": "1",
+          "value": "90.8"
+        }
+      ]
+    }
+  ]
+}

@@ -11,7 +11,10 @@ requires-python = ">=3.9"
 dependencies = [
     "openai>=1.0.0",
     "pypdf>=4.0.0",
+    "pdfplumber>=0.11.4,<0.12",
     "pyyaml>=6.0",
+    "fastapi>=0.115",
+    "httpx[socks]>=0.27",
 ]
 
 [project.optional-dependencies]
@@ -23,10 +26,10 @@ dev = [
 ]
 
 [tool.setuptools]
-py-modules = ["api_config", "config", "config_loader", "main", "web_app", "web_runtime", "model_settings"]
+py-modules = ["api_config", "config", "config_loader", "web_app", "web_runtime", "project_api", "project_evidence", "model_settings"]
 
 [tool.setuptools.packages.find]
-include = ["agent*", "llm*", "tools*", "retrievers*", "routing*", "ingest*", "semantic_router*"]
+include = ["research*", "agent*", "llm*", "tools*", "retrievers*", "routing*", "ingest*", "semantic_router*"]
 namespaces = false
 
 [tool.pytest.ini_options]

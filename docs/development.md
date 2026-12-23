@@ -10,7 +10,7 @@ python -m pip install -e ".[dev]"
 npm ci
 ```
 
-Node 版本以 `package.json` 的 engines 为准。日常运行 Python Web / CLI 不要求 Node。
+Node 版本以 `package.json` 的 engines 为准。日常运行 网页版 不要求 Node。
 当前分发与启动说明面向源码检出目录，不将 Python wheel 描述为带完整 Web 数据目录的独立部署包。
 
 ```bash
@@ -18,10 +18,11 @@ python -m pytest
 npm test
 npm run check
 npm run build:console
+npm run build:projects
 ```
 
 `npm run check` 检查所有维护中的 Web / 图表源码；vendor 不重复做语法审计。
-构建只打包图表，并复制官方 Geist 字体、许可证和项目 Logo；不覆盖业务 JS。
+构建脚本打包图表和论文工作台，并复制运行时所需的字体、PDF 资源和许可证。
 提交前端源码修改时，应同步提交需要变化的静态产物，确保 Python 服务可直接启动。
 
 ## 测试边界
@@ -55,16 +56,14 @@ npm run build:console
 - architecture：模块职责、数据流和一致性边界。
 - methods：已实现方法、既有理论来源与证据边界。
 - benchmarks：可复现口径与原始测量，不放营销指标。
-- 当前设计参考位于 `design-reference/`，不作为当前产品功能说明。
 
 不把逐次验收结果、临时进程 PID、个人目录和对话记录追加到 README。
 不要为暂未实现的特性加入无行为按钮，也不要使用演示数据冒充任务或检索结果。
 
 ## 目录与提交范围
 
-`web/` 是运行时前端；`frontend/` 仅保留需要打包的图表入口，两者职责不同。
+`web/` 是运行时前端；`frontend/` 包含需要打包的图表、深度研究和论文阅读器源码。
 `routing/` 使用本仓库的 `semantic_router/`，两者均为运行依赖。
-当前使用的 Stitch 参考放在 `design-reference/`，历史模板不保留，不由 HTTP 服务提供，不进入 Python 分发包。
 静态图表、字体、公式资源及其许可证需要随源码提交，确保启动时不依赖 npm 或公共 CDN。
 
 `data/`、`config.local.yaml`、`.local-backups/`、`artifacts/`、虚拟环境和依赖目录均不提交。

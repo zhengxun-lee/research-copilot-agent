@@ -14,13 +14,8 @@ class CalculatorTool(BaseTool):
     description = "Evaluate a mathematical expression safely."
     parameters = {
         "type": "object",
-        "properties": {
-            "expression": {
-                "type": "string",
-                "description": "The mathematical expression to evaluate."
-            }
-        },
-        "required": ["expression"]
+        "properties": {"expression": {"type": "string", "description": "The mathematical expression to evaluate."}},
+        "required": ["expression"],
     }
     MAX_EXPRESSION_LENGTH = 200
     MAX_ABS_NUMBER = 1e12

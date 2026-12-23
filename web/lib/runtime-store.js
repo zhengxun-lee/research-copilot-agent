@@ -43,9 +43,6 @@ export class RuntimeStore {
     this.selected = run.id;
     return run;
   }
-  list() {
-    return [...this.runs.values()].reverse();
-  }
   export(id = this.selected) {
     const run = this.runs.get(id);
     if (!run) return null;

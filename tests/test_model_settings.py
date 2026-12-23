@@ -2,7 +2,6 @@ import json
 import os
 import stat
 import time
-from copy import deepcopy
 from http.client import HTTPConnection
 from urllib.parse import urlparse
 
@@ -10,7 +9,6 @@ import pytest
 import yaml
 
 from model_settings import ModelSettings, resolved_api_key
-from test_web_app import http_server
 
 
 def profiles():

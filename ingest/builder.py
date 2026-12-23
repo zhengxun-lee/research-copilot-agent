@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import logging
@@ -41,10 +40,11 @@ def build_chunks_from_pdf(
     root_dir: Optional[Union[str, Path]] = None,
     max_chars: int = 500,
     overlap_chars: int = 80,
+    *, pages=None, source_hash=None,
 ) -> list[dict]:
     path = Path(pdf_path)
     root = Path(root_dir) if root_dir else path.parent
-    source_hash = _hash_file(path)
+    source_hash = source_hash or _hash_file(path)
     doc_id = make_doc_id(path, source_hash)
     title = path.stem.replace("_", " ").replace("-", " ").strip() or path.name
     try:
@@ -54,7 +54,9 @@ def build_chunks_from_pdf(
 
     chunks: list[Chunk] = []
     chunk_index = 0
-    for page_number, raw_text in extract_pdf_pages(path):
+    if pages is None:
+        pages = extract_pdf_pages(path)
+    for page_number, raw_text in pages:
         text = clean_text(raw_text)
         for chunk_text in chunk_page_text(text, max_chars=max_chars, overlap_chars=overlap_chars):
             chunks.append(
@@ -245,30 +247,3 @@ def import_pdf_folder(
             for path, reason in failures:
                 print(f"  - {path}: {reason}")
     return all_items
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Build local knowledge base from PDFs.")
-    parser.add_argument("--pdf-dir", default="data/pdfs")
-    parser.add_argument("--output", default=KNOWLEDGE_BASE_PATH)
-    parser.add_argument("--max-chars", type=int, default=500)
-    parser.add_argument("--overlap-chars", type=int, default=80)
-    parser.add_argument("--quiet", action="store_true", help="Suppress progress output")
-    args = parser.parse_args()
-    try:
-        items = import_pdf_folder(
-            pdf_dir=args.pdf_dir,
-            output_path=args.output,
-            max_chars=args.max_chars,
-            overlap_chars=args.overlap_chars,
-            progress=not args.quiet,
-        )
-    except (FileNotFoundError, RuntimeError) as exc:
-        print(f"Error: {exc}")
-        raise SystemExit(1) from exc
-    if args.quiet:
-        print(f"Saved {len(items)} chunks to {args.output}")
-
-
-if __name__ == "__main__":
-    main()

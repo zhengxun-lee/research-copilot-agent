@@ -157,8 +157,7 @@ class LLMClient:
                 if tools:
                     kwargs["tools"] = tools
                     kwargs["tool_choice"] = "auto"
-                response = client.chat.completions.create(**kwargs)
-                return response
+                return client.chat.completions.create(**kwargs)
             except Exception as exc:
                 last_exception = exc
                 if attempt >= max_retries:

@@ -10,13 +10,17 @@
       content="Research Copilot — a local-first research workspace with observable agent execution and source-backed answers."
     />
     <title>Research Copilot · Agent Console</title>
-    <link rel="icon" href="/assets/logo.png" type="image/png" />
+    <link rel="icon" href="/assets/orbit.svg" type="image/svg+xml" />
     <script src="/lib/appearance-init.js"></script>
     <link rel="stylesheet" href="/tokens.css" />
     <link rel="stylesheet" href="/styles.css" />
     <link rel="stylesheet" href="/console.css" />
     <link rel="stylesheet" href="/clarity.css" />
+    <link rel="stylesheet" href="/studio.css" />
+    <link rel="stylesheet" href="/preferences.css" />
+    <link rel="stylesheet" href="/vendor/projects/index.css" />
     <link rel="stylesheet" href="/vendor/katex/katex.min.css" />
+    <link rel="stylesheet" href="/menus.css" />
   </head>
   <body class="landing-mode">
     <a class="skip-link" href="#mainContent">跳转到工作区</a>
@@ -25,37 +29,27 @@
         <a
           class="brand-row"
           href="#overview"
-          aria-label="Research Copilot 控制台概览"
-          ><span class="brand-mark"><img src="/assets/logo.png" alt="" /></span
-          ><span class="brand-copy"
-            ><strong
-              >Research Copilot<span class="brand-beta">LOCAL</span></strong
-            ></span
+          aria-label="Research Copilot 首页"
+          ><img class="orbit-mark" src="/assets/orbit.svg" alt="" /><span class="brand-copy"><strong>Research Copilot</strong></span
           ></a
         >
-        <a class="workspace-home-link" href="#workspace" data-view-link="workspace">研究工作台</a>
-        <button class="new-chat-button" id="newChatButton" type="button">
-          新建研究
-        </button>
-        <div class="sidebar-section-label">WORKSPACE</div>
-        <nav class="main-navigation" aria-label="主导航">
-          <a href="#knowledge" data-view-link="knowledge"
-            ><span data-icon="library"></span>知识库<span
-              id="navDocCount"
-              class="nav-count"
-              >—</span
-            ></a
-          >
-          <a href="#settings" data-view-link="settings"
-            ><span data-icon="settings"></span>设置</a
-          >
+        <section id="readerShelf" aria-label="阅读导航"></section>
+        <section class="research-threads" aria-label="研究对话">
+          <a id="createProject" href="#projects/new/home"><span data-icon="compose"></span>新建对话</a>
+          <div id="researchTree"></div>
+          <div id="threadLabel">最近研究</div>
+          <nav id="threadList" aria-label="研究历史"></nav>
+        </section>
+        <nav hidden class="main-navigation general-chat" aria-label="通用助手">
+          <button type="button" id="newChatButton" title="新建通用对话" aria-label="新建通用对话"><span data-icon="compose"></span>新对话</button>
+          <a href="#chat" data-view-link="chat" title="返回通用对话与历史记录" aria-label="返回通用对话与历史记录"><span data-icon="history"></span></a>
         </nav>
         <section
           class="sidebar-section sessions-section"
           aria-labelledby="sessionListTitle"
         >
           <div class="sidebar-section-label" id="sessionListTitle">
-            最近研究 <span id="sessionCount"></span>
+            最近对话
           </div>
           <nav
             class="session-list"
@@ -63,6 +57,9 @@
             aria-label="历史对话"
           ></nav>
         </section>
+        <nav class="main-navigation sidebar-utilities" aria-label="其他">
+          <a href="#settings" data-view-link="settings"><span data-icon="settings"></span>设置</a>
+        </nav>
       </aside>
       <div class="workspace-shell">
         <header class="topbar">
@@ -75,12 +72,16 @@
               aria-expanded="false"
               title="导航"
             >
-              <span data-icon="panel"></span></button
-            ><span class="context-root">Workspace</span
-            ><span class="context-divider">/</span
-            ><strong id="viewTitle">研究工作台</strong>
+              <span data-icon="panel"></span>
+            </button>
+            <nav class="mode-switch" aria-label="工作模式">
+              <a href="#workspace" data-project-tab="home" title="深度研究 · Alt + 1" aria-keyshortcuts="Alt+1"><span data-icon="research"></span>深度研究</a>
+              <a href="#knowledge" data-project-tab="papers" title="论文阅读器 · Alt + 2" aria-keyshortcuts="Alt+2"><span data-icon="book"></span>论文阅读器</a>
+            </nav>
+            <strong id="viewTitle">深度研究</strong>
           </div>
           <div class="topbar-actions">
+            <div id="projectActions" hidden></div>
             <button
               id="toggleInspector"
               class="icon-button"
@@ -93,15 +94,17 @@
           </div>
         </header>
         <main id="mainContent" tabindex="-1">
-          <section data-view="workspace" class="workspace-view" hidden>
+          <section id="projectSpace" data-view="projects" hidden>正在加载…</section>
+          <section data-view="chat" class="workspace-view" hidden>
             <div class="chat-pane">
               <div class="workspace-tabbar">
                 <div class="workspace-tab">
-                  <span data-icon="terminal"></span
-                  ><span id="activeSessionTitle">Untitled research</span>
+                  <span data-icon="compose"></span
+                  ><span id="activeSessionTitle">新对话</span>
                 </div>
               </div>
               <div class="workspace-content">
+                <canvas class="assistant-orb" aria-hidden="true"></canvas>
                 <section
                   class="messages"
                   id="messages"
@@ -136,20 +139,21 @@
                     id="messageInput"
                     rows="2"
                     aria-label="研究问题"
-                    placeholder="直接提问，Agent 按需检索本地论文并调用工具。"
+                    placeholder="向通用助手提问，可检索原知识库…"
                     autocomplete="off"
                   ></textarea>
                   <div class="composer-toolbar">
                     <div class="composer-context">
-                      <span id="composerRouting" class="composer-routing" hidden><span data-icon="sparkles"></span><span>自动路由</span></span>
+                      <button type="button" class="attach-paper" data-import title="导入到个人论文库" aria-label="导入到个人论文库"><span data-icon="plus"></span></button>
+                      <span id="composerRouting" class="composer-routing" hidden><span>自动选用模型</span></span>
                       <select id="composerRetrieval" aria-label="检索方式">
                         <option value="keyword">BM25 检索</option>
                         <option value="semantic">本地语义检索</option>
                         <option value="hybrid">混合检索</option>
                       </select>
                     </div>
-                    <button class="send-button" id="sendButton" type="submit">
-                      <span>运行研究</span><span data-icon="send"></span>
+                    <button class="send-button" id="sendButton" type="submit" title="发送问题" aria-label="发送问题">
+                      <span data-icon="send"></span>
                     </button>
                   </div>
                 </form>
@@ -248,7 +252,7 @@
                   hidden
                 >
                   <div class="panel-caption">
-                    RESOURCE BUDGET <a href="#settings">配置预算</a>
+                    任务预算 <a href="#settings/budget">配置预算</a>
                   </div>
                   <pre id="runtimeBudget">暂无预算消耗</pre>
                   <div id="runtimeMeters"></div>
@@ -305,204 +309,111 @@
               </aside>
             </div>
           </section>
-          <section data-view="knowledge" class="page-view" hidden>
-            <div class="page-heading">
-              <div>
-                <h1>知识库<span class="title-dot">.</span></h1>
-              </div>
-              <div class="knowledge-actions">
-                <button
-                  class="secondary-button"
-                  id="refreshKnowledge"
-                  type="button"
-                >
-                  <span data-icon="refresh"></span>刷新知识库
-                </button>
-                <button
-                  id="openPdfImport"
-                  type="button"
-                  class="primary-button knowledge-import-button"
-                >
-                  <span data-icon="upload"></span>导入论文 PDF
-                </button>
-              </div>
-            </div>
-            <div class="knowledge-layout">
-              <div>
-                <div class="section-toolbar">
-                  <h2>文档</h2>
-                  <label class="search-field"
-                    ><span data-icon="search"></span
-                    ><input
-                      id="documentFilter"
-                      placeholder="筛选文档"
-                      aria-label="筛选文档"
-                  /></label>
-                </div>
-                <div id="knowledgeDocuments"></div>
-                <ol
-                  id="importResults"
-                  class="import-results"
-                  aria-live="polite"
-                ></ol>
-              </div>
-            </div>
-          </section>
-          <section data-view="settings" class="page-view" hidden>
-            <div class="page-heading">
-              <div>
-                <h1>设置<span class="title-dot">.</span></h1>
-              </div>
-              <span class="outline-badge">本地偏好</span>
-            </div>
-            <section class="surface-card motion-settings-panel">
-                <div class="panel-caption">APPEARANCE & ACCESSIBILITY</div>
-                <label class="switch-row"
-                  ><span><strong>状态动效</strong></span
-                  ><input id="motionEnabled" type="checkbox" checked
-                /></label>
-              </section>
-            <section class="surface-card model-settings-panel">
-              <div id="modelSettings">读取模型配置…</div>
+          <section data-view="settings" class="page-view preferences" hidden>
+            <header class="preferences-header">
+              <h1>设置</h1>
+              <nav aria-label="设置分类">
+                <a href="#settings" data-preference="models">对话模型</a>
+                <a href="#settings/retrieval" data-preference="retrieval">检索</a>
+                <a href="#settings/budget" data-preference="budget">任务预算</a>
+                <a href="#settings/appearance" data-preference="appearance">外观</a>
+              </nav>
+            </header>
+            <section id="modelPane">
+              <div id="modelSettings">正在读取模型配置…</div>
               <p id="modelSettingsStatus" role="status"></p>
             </section>
-            <div class="settings-layout">
-              <section id="modelBudgetPanel" class="model-budget-panel" hidden>
-                <div class="panel-caption">
-                  执行预算 <span>任务共享 · 下次任务生效</span>
+            <section id="modelBudgetPanel" hidden>
+              <header class="pref-intro">
+                <h2>单次任务上限</h2>
+                <p>适用于<a href="#chat">通用对话</a>中的所有模型。偏好保存在当前浏览器，下次启动任务时生效。</p>
+              </header>
+              <form id="budgetForm">
+                <div class="budget-grid">
+                  <label>执行步数<input name="max_steps" type="number" min="1" value="10" required /></label>
+                  <label>运行时长（秒）<input name="max_seconds" type="number" min="1" value="300" required /></label>
+                  <label>工具调用次数<input name="max_tool_calls" type="number" min="0" value="20" required /></label>
+                  <label>模型请求次数<input name="max_llm_calls" type="number" min="0" value="20" required /></label>
+                  <label>Token 上限<input name="max_tokens" type="number" min="1" placeholder="不设限" /></label>
+                  <label>费用上限<input name="max_cost" type="number" step="0.001" min="0" placeholder="不设限" /></label>
                 </div>
-                <form id="budgetForm" class="budget-grid">
-                  <label
-                    >最大步骤<input
-                      name="max_steps"
-                      type="number"
-                      min="1"
-                      value="10"
-                      required
-                  /></label>
-                  <label
-                    >Token 上限<input
-                      name="max_tokens"
-                      type="number"
-                      min="1"
-                      placeholder="不设限"
-                  /></label>
-                  <label
-                    >费用上限（同报价币种）<input
-                      name="max_cost"
-                      type="number"
-                      step="0.001"
-                      min="0"
-                      placeholder="需填写单价"
-                  /></label>
-                  <label
-                    >任务时长（秒）<input
-                      name="max_seconds"
-                      type="number"
-                      min="1"
-                      value="300"
-                      required
-                  /></label>
-                  <label
-                    >工具调用上限<input
-                      name="max_tool_calls"
-                      type="number"
-                      min="0"
-                      value="20"
-                      required
-                  /></label>
-                  <label
-                    >LLM 请求上限<input
-                      name="max_llm_calls"
-                      type="number"
-                      min="0"
-                      value="20"
-                      required
-                  /></label>
-                  <label
-                    >输入单价 / 百万 Token<input
-                      name="input_price_per_million"
-                      type="number"
-                      step="0.001"
-                      min="0"
-                      value="0"
-                      required
-                  /></label>
-                  <label
-                    >输出单价 / 百万 Token<input
-                      name="output_price_per_million"
-                      type="number"
-                      step="0.001"
-                      min="0"
-                      value="0"
-                      required
-                  /></label>
-                  <label class="approval-setting"
-                    ><input id="confirmSearch" type="checkbox" />
-                    检索前人工确认</label
-                  >
-                </form>
-                <button id="saveBudget" class="primary-button" type="button">
-                  保存本地预算偏好
-                </button>
-              </section>
-
-            </div>
+                <details id="budgetPrices">
+                  <summary>模型单价</summary>
+                  <p>设置费用上限时，请按相同币种填写每百万 Token 的输入和输出单价。</p>
+                  <div class="budget-grid">
+                    <label>输入单价<input name="input_price_per_million" type="number" step="0.001" min="0" value="0" required /></label>
+                    <label>输出单价<input name="output_price_per_million" type="number" step="0.001" min="0" value="0" required /></label>
+                  </div>
+                </details>
+                <label class="pref-switch"><span>检索前需要我确认</span><span class="model-toggle"><input id="confirmSearch" type="checkbox" role="switch" /><span aria-hidden="true"></span></span></label>
+                <footer class="pref-actions"><button id="saveBudget" class="primary-button" type="submit">保存偏好</button></footer>
+              </form>
+            </section>
+            <section id="appearancePanel" hidden>
+              <label class="pref-switch">
+                <span>界面动效<small>控制首页轨道动画、对话动画和页面过渡。</small></span>
+                <span class="model-toggle"><input id="motionEnabled" type="checkbox" role="switch" checked /><span aria-hidden="true"></span></span>
+              </label>
+            </section>
           </section>
           <section data-view="overview" class="landing-view">
-            <div class="hero-atmosphere">
-              <canvas id="particleCanvas" aria-hidden="true"></canvas>
-              <div class="hero-content">
-                <img
-                  class="project-logo"
-                  src="/assets/logo.png"
-                  alt="Research Copilot Agent"
-                  width="1536"
-                  height="1024"
-                  loading="lazy"
-                  decoding="async"
-                />
-                <h1>From papers.<br />To <span>perspective.</span></h1>
-                <p>
-                  阅读论文，连接证据，形成见解。<br />你的资料与研究进度，始终保存在本地。
-                </p>
-                <div class="hero-actions">
-                  <a href="#workspace" class="primary-button"
-                    >开始研究</a>
+            <header class="site-nav">
+              <a class="site-logo" href="#overview"><img class="orbit-mark" src="/assets/orbit.svg" alt="" />Research Copilot</a>
+              <nav id="siteLinks" aria-label="首页导航">
+                <a href="#workspace">深度研究</a>
+                <a href="#knowledge">论文阅读器</a>
+                <a href="#settings">设置</a>
+              </nav>
+              <div class="site-actions">
+                <a class="repo-link" href="https://github.com/zhengxun-lee/research-copilot-agent" target="_blank" rel="noopener noreferrer" aria-label="GitHub 项目仓库"><span data-icon="github"></span>GitHub</a>
+                <a class="workspace-link" href="#workspace">进入<span data-icon="diagonal"></span></a>
+              </div>
+            </header>
+            <div class="folio-cover">
+              <div class="cover-copy">
+                <h1 lang="en">Research Copilot<span>.</span></h1>
+                <p>对照几篇论文的实验结果，点开数据就能核对原文。</p>
+                <div class="cover-actions">
+                  <a href="#workspace" class="start-research">开始研究<span data-icon="arrow"></span></a>
+                  <button type="button" id="openPdfImport" data-import><span data-icon="upload"></span>导入 PDF</button>
                 </div>
               </div>
-              <div class="hero-diagram" data-reveal>
-                <div id="architectureGraph"></div>
+              <div class="cover-figure">
+                <canvas class="research-field" aria-hidden="true"></canvas>
+                <button id="fieldToggle" type="button" aria-label="暂停动画" title="暂停动画"><span data-icon="pause"></span></button>
               </div>
             </div>
-            <section id="architecture" class="architecture-section">
-              <span class="eyebrow">INTELLIGENCE YOU CAN INSPECT</span>
-              <h2>Every step, connected.<br />Every answer, grounded.</h2>
-              <div class="feature-grid">
-                <article class="surface-card" data-reveal>
-                  <span data-icon="route"></span>
-                  <h3>The right model for the question.</h3>
-                  <p>
-                    Simple / Complex
-                    路由让轻量任务与复杂研究走向不同的模型配置。
-                  </p>
-                  <span class="feature-tag">Model routing</span>
-                </article>
-                <article class="surface-card" data-reveal>
-                  <span data-icon="layers"></span>
-                  <h3>Evidence beyond a keyword.</h3>
-                  <p>BM25、轻量语义与向量检索，通过 RRF 融合连接本地知识。</p>
-                  <span class="feature-tag">Hybrid retrieval</span>
-                </article>
-                <article class="surface-card" data-reveal>
-                  <span data-icon="activity"></span>
-                  <h3>Control without the black box.</h3>
-                  <p>
-                    可观测事件、执行预算、人工确认与
-                    Checkpoint，让任务状态始终清晰。
-                  </p>
-                  <span class="feature-tag">Agent runtime</span>
-                </article>
+            <section id="architecture" class="source-study" aria-label="论文实验对比示例">
+              <div class="study-split">
+                <section class="study-data">
+                  <header><span data-icon="table"></span><strong>实验对比</strong><span>示例</span></header>
+                  <div class="study-options" role="group" aria-label="选择一行查看论文表格">
+                    <div><span>模型</span><span>MNLI-m</span><span>SST-2</span><span>出处</span></div>
+                    <button type="button" aria-pressed="true" aria-controls="excerptA">
+                      <strong>BERT<sub>LARGE</sub></strong><b>86.6</b><b>93.7</b><span>第 9 页</span>
+                    </button>
+                    <button type="button" aria-pressed="false" aria-controls="excerptB">
+                      <strong>RoBERTa<sub>LARGE</sub></strong><b>90.2</b><b>96.4</b><span>第 7 页</span>
+                    </button>
+                  </div>
+                  <p>开发集准确率（%） · 选中一行查看论文中的数据</p>
+                </section>
+                <section class="study-paper" aria-live="polite">
+                  <article id="excerptA">
+                    <header><span>Devlin et al.</span><a href="https://arxiv.org/pdf/1810.04805#page=9" target="_blank" rel="noopener noreferrer">第 9 页 · 查看原文 <span data-icon="diagonal"></span></a></header>
+                    <h3 lang="en">BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding</h3>
+                    <table lang="en"><caption>Table 6 · Dev set accuracy</caption><thead><tr><th>Layers</th><th>Hidden</th><th>MNLI-m</th><th>SST-2</th></tr></thead>
+                      <tbody><tr><td>12</td><td>1024</td><td>85.7</td><td>93.3</td></tr><tr><td>24</td><td>1024</td><td><mark>86.6</mark></td><td><mark>93.7</mark></td></tr></tbody>
+                    </table>
+                  </article>
+                  <article id="excerptB" hidden>
+                    <header><span>Liu et al.</span><a href="https://arxiv.org/pdf/1907.11692#page=7" target="_blank" rel="noopener noreferrer">第 7 页 · 查看原文 <span data-icon="diagonal"></span></a></header>
+                    <h3 lang="en">RoBERTa: A Robustly Optimized BERT Pretraining Approach</h3>
+                    <table lang="en"><caption>Table 4 · Development set results</caption><thead><tr><th>Data</th><th>Steps</th><th>MNLI-m</th><th>SST-2</th></tr></thead>
+                      <tbody><tr><td>160 GB</td><td>300K</td><td>90.0</td><td>96.1</td></tr><tr><td>160 GB</td><td>500K</td><td><mark>90.2</mark></td><td><mark>96.4</mark></td></tr></tbody>
+                    </table>
+                  </article>
+                </section>
               </div>
             </section>
           </section>
@@ -538,7 +449,7 @@
       <label id="pdfUploadLabel" class="import-dropzone" for="pdfUpload">
         <span data-icon="upload"></span
         ><strong class="upload-button-text">选择论文 PDF</strong>
-        <small>支持多篇 · 单篇 20 MiB / 500 页</small>
+        <small id="uploadLimits">支持批量选择或拖放 PDF</small>
         <input
           id="pdfUpload"
           class="pdf-upload-input"
@@ -548,38 +459,28 @@
           aria-label="选择论文 PDF 文件"
         />
       </label>
+
       <div class="import-dialog-footer">
         <button type="button" id="cancelPdfImport" class="secondary-button">
-          完成
+          取消
         </button>
       </div>
     </dialog>
+    <section id="transferPanel" aria-label="论文导入进度" hidden>
+      <header>
+        <button type="button" id="toggleTransfers" aria-expanded="true" aria-controls="importResults">
+          <span data-icon="upload"></span><strong id="transferStatus" aria-live="polite"></strong><span data-icon="chevron"></span>
+        </button>
+        <button type="button" id="dismissTransfers" aria-label="清除导入记录">×</button>
+      </header>
+      <ol id="importResults"></ol>
+    </section>
     <dialog id="retrievalNotice" class="retrieval-notice" aria-labelledby="retrievalNoticeTitle" aria-describedby="retrievalNoticeText">
       <h2 id="retrievalNoticeTitle">暂时无法使用混合检索</h2>
       <p id="retrievalNoticeText"></p>
       <button id="closeRetrievalNotice" type="button" class="primary-button" autofocus>知道了</button>
     </dialog>
-    <dialog id="commandPalette" class="command-palette">
-      <div class="command-input">
-        <span data-icon="search"></span
-        ><input
-          id="commandSearch"
-          placeholder="搜索命令、页面和研究会话…"
-          aria-label="搜索命令"
-          autocomplete="off"
-        /><kbd>Esc</kbd>
-      </div>
-      <div
-        id="commandResults"
-        class="command-results"
-        role="listbox"
-        aria-label="命令列表"
-      ></div>
-      <footer>
-        ↑ ↓ 选择 <kbd>Enter</kbd> 执行 <span>RESEARCH COPILOT</span>
-      </footer>
-    </dialog>
     <script defer src="/vendor/katex/katex.min.js"></script>
-    <script type="module" src="/app.js?v=pdf-picker-2"></script>
+    <script type="module" src="/app.js"></script>
   </body>
 </html>

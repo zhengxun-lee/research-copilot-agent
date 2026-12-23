@@ -20,9 +20,7 @@ _SECRET_KEY = re.compile(
 
 class Redactor:
     def __init__(self, secrets=()):
-        self.secrets = set(
-            value for value in secrets if isinstance(value, str) and value
-        )
+        self.secrets = set(value for value in secrets if isinstance(value, str) and value)
         self.lock = threading.RLock()
 
     def add(self, value):
@@ -52,10 +50,7 @@ class Redactor:
 
     def __call__(self, value):
         if isinstance(value, dict):
-            return {
-                key: "[REDACTED]" if _SECRET_KEY.search(str(key)) else self(item)
-                for key, item in value.items()
-            }
+            return {key: "[REDACTED]" if _SECRET_KEY.search(str(key)) else self(item) for key, item in value.items()}
         if isinstance(value, (list, tuple)):
             return [self(item) for item in value]
         if isinstance(value, str):
@@ -70,13 +65,12 @@ class Redactor:
             )
             value = re.sub(r"\bsk-[A-Za-z0-9_-]{8,}", "[REDACTED]", value)
             value = re.sub(r"(https?://)[^/@\s]+:[^/@\s]+@", r"\1[REDACTED]@", value)
-            value = re.sub(
+            return re.sub(
                 r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----.*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
                 "[REDACTED PRIVATE KEY]",
                 value,
                 flags=re.S,
             )
-            return value
         return value
 
 
@@ -90,13 +84,14 @@ class TraceStore:
             Path(path).chmod(0o600)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute(
-            "CREATE TABLE IF NOT EXISTS events (sequence INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT UNIQUE,run_id TEXT,trace_id TEXT,name TEXT,timestamp REAL,body TEXT)"
+            "CREATE TABLE IF NOT EXISTS events (sequence INTEGER PRIMARY KEY "
+            "AUTOINCREMENT,event_id TEXT UNIQUE,run_id TEXT,trace_id TEXT,name TEXT,timestamp "
+            "REAL,body TEXT)"
         )
+        self.db.execute("CREATE INDEX IF NOT EXISTS events_run ON events(run_id,sequence)")
         self.db.execute(
-            "CREATE INDEX IF NOT EXISTS events_run ON events(run_id,sequence)"
-        )
-        self.db.execute(
-            "CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY,run_id TEXT,run_sequence INTEGER,phase TEXT,state TEXT,body TEXT)"
+            "CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY,run_id TEXT,run_sequence "
+            "INTEGER,phase TEXT,state TEXT,body TEXT)"
         )
         self.db.commit()
         if str(path) != ":memory:":
@@ -142,7 +137,9 @@ class TraceStore:
     def runs(self, query="", limit=100):
         with self.lock:
             rows = self.db.execute(
-                "SELECT run_id,trace_id,MIN(timestamp),MAX(timestamp),COUNT(*) FROM events WHERE run_id IN (SELECT run_id FROM events WHERE run_id LIKE ? OR body LIKE ?) GROUP BY run_id ORDER BY MAX(sequence) DESC LIMIT ?",
+                "SELECT run_id,trace_id,MIN(timestamp),MAX(timestamp),COUNT(*) FROM events WHERE "
+                "run_id IN (SELECT run_id FROM events WHERE run_id LIKE ? OR body LIKE ?) GROUP BY "
+                "run_id ORDER BY MAX(sequence) DESC LIMIT ?",
                 ("%" + query + "%", "%" + query + "%", min(100, max(1, limit))),
             ).fetchall()
         result = []
@@ -157,8 +154,7 @@ class TraceStore:
                         e["data"].get("inputs", {}).get("input", "")
                         for (body,) in starts
                         for e in [json.loads(body)]
-                        if e["data"].get("operation") == "run"
-                        and isinstance(e["data"].get("inputs"), dict)
+                        if e["data"].get("operation") == "run" and isinstance(e["data"].get("inputs"), dict)
                     ),
                     "",
                 )
@@ -241,9 +237,7 @@ class TraceStore:
         return json.loads(row[0])
 
     def export(self, run_id):
-        return "\n".join(
-            json.dumps(event, ensure_ascii=False) for event in self.all_events(run_id)
-        )
+        return "\n".join(json.dumps(event, ensure_ascii=False) for event in self.all_events(run_id))
 
 
 def visible_response(result):
@@ -331,11 +325,7 @@ class TraceRuntime:
             self.emit("span.started", operation=operation, inputs=inputs)
             yield
         except BaseException as exc:
-            status = (
-                "interrupted"
-                if type(exc).__name__ in {"TaskSuspended", "TaskCancelled"}
-                else "error"
-            )
+            status = "interrupted" if type(exc).__name__ in {"TaskSuspended", "TaskCancelled"} else "error"
             causes = []
             cause = exc.__cause__ or exc.__context__
             visited = {id(exc)}
@@ -401,11 +391,7 @@ def metrics(events):
         cache_hit_rate=None,
         budget=None,
     )
-    reported_attempts = {
-        (e["run_id"], e["data"].get("attempt"))
-        for e in events
-        if e["name"] == "model.usage"
-    }
+    reported_attempts = {(e["run_id"], e["data"].get("attempt")) for e in events if e["name"] == "model.usage"}
     start = None
     end = None
     values["inherited_budget"] = None
@@ -423,9 +409,7 @@ def metrics(events):
         ):
             usage = data.get("usage")
             if not isinstance(usage, dict) or any(
-                not isinstance(usage.get(key), int)
-                or isinstance(usage.get(key), bool)
-                or usage[key] < 0
+                not isinstance(usage.get(key), int) or isinstance(usage.get(key), bool) or usage[key] < 0
                 for key in ("prompt_tokens", "completion_tokens")
             ):
                 values["missing_usage"] += 1
@@ -479,30 +463,18 @@ def metrics(events):
                 else None
             )
         if name == "context.assembled":
-            values["context_utilization_estimate"] = (
-                data["used"] + data["reserved"]
-            ) / data["window"]
+            values["context_utilization_estimate"] = (data["used"] + data["reserved"]) / data["window"]
         if name == "span.ended" and data["operation"] in {"llm.api", "tool"}:
-            values[
-                (
-                    "model_latency_ms"
-                    if data["operation"] == "llm.api"
-                    else "tool_latency_ms"
-                )
-            ].append(data["duration_ms"])
+            values[("model_latency_ms" if data["operation"] == "llm.api" else "tool_latency_ms")].append(
+                data["duration_ms"]
+            )
     if start is not None and end is not None:
         values["total_duration_ms"] = (end - start) * 1000
     denominator = values["cache_hits"] + values["tool_requests"]
     if denominator:
         values["cache_hit_rate"] = values["cache_hits"] / denominator
-    values["token_source"] = (
-        "provider_reported" if values["usage_responses"] else "unavailable"
-    )
-    values["active_duration_ms"] = (
-        values["budget"]["used"].get("seconds", 0) * 1000 if values["budget"] else None
-    )
+    values["token_source"] = "provider_reported" if values["usage_responses"] else "unavailable"
+    values["active_duration_ms"] = values["budget"]["used"].get("seconds", 0) * 1000 if values["budget"] else None
     values["retry_source"] = "scheduled_retry_events; not confirmed provider execution"
-    values["latency_source"] = (
-        "local_monotonic_span; API roundtrip and tool operation including hooks"
-    )
+    values["latency_source"] = "local_monotonic_span; API roundtrip and tool operation including hooks"
     return values

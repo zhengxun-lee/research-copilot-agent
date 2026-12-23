@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import json
+import shutil
+import re
+
+import httpx
 import os
 import time
 import math
@@ -25,6 +30,9 @@ MAX_BODY_BYTES = 128 * 1024
 from config_loader import load_project_config
 
 load_project_config(ROOT_DIR)
+# Keep a demo or benchmark library separate from the configured personal library.
+if os.environ.get("RESEARCH_COPILOT_LIBRARY"):
+    os.environ["KNOWLEDGE_BASE_PATH"] = os.environ["RESEARCH_COPILOT_LIBRARY"]
 
 from agent.core import Agent
 from agent.observability import TraceStore, metrics
@@ -40,6 +48,9 @@ from config import (
     print_config_summary,
     validate_config,
 )
+from ingest.import_jobs import ImportQueue
+from ingest import web_import
+from project_api import create_api
 from llm.prompts import build_system_prompt
 from retrievers.loader import load_knowledge_base
 from tools.registry import ToolRegistry
@@ -52,6 +63,13 @@ TRACE_STORE = TraceStore(Path(os.environ.get('RESEARCH_COPILOT_STATE_DIR', ROOT_
 
 from model_settings import ModelSettings
 MODEL_SETTINGS = ModelSettings(ROOT_DIR / 'config.local.yaml')
+IMPORT_QUEUE = ImportQueue()
+PROJECT_API = create_api(
+    Path(os.environ.get("RESEARCH_COPILOT_STATE_DIR", ROOT_DIR / "data" / "checkpoints")) / "projects.sqlite3",
+    lambda: KNOWLEDGE_BASE_PATH,
+    MODEL_SETTINGS,
+)
+
 
 
 def create_agent() -> Agent:
@@ -197,7 +215,7 @@ def get_kb_stats() -> dict:
         return _empty_kb_stats()
     except Exception:
         logger.exception("Failed to load knowledge base from %s", KNOWLEDGE_BASE_PATH)
-        return _empty_kb_stats("Knowledge base is corrupt or unreadable. Rebuild with `python3 -m ingest`.")
+        return _empty_kb_stats("Knowledge base is corrupt or unreadable. Restore the library from a backup.")
     return build_kb_stats_from_items(items)
 
 
@@ -258,7 +276,7 @@ class ResearchCopilotHandler(SimpleHTTPRequestHandler):
             logger.info("%s - %s", self.address_string(), fmt % args)
 
     def end_headers(self):
-        if urlparse(self.path).path.startswith('/api/settings/'):
+        if urlparse(self.path).path.startswith(('/api/settings/', '/api/v1/', '/api/kb/imports')):
             self.send_header('Cache-Control','no-store')
         elif not urlparse(self.path).path.startswith('/api/'):
             self.send_header('Cache-Control', 'no-cache')
@@ -288,8 +306,54 @@ class ResearchCopilotHandler(SimpleHTTPRequestHandler):
         if self.headers.get('Sec-Fetch-Site') in ('cross-site','same-site'):
             raise PermissionError('拒绝跨站配置请求')
 
+    def _project_request(self, parsed):
+        """Dispatch new ASGI routes in-process while keeping the streaming legacy server."""
+        origin = self.headers.get("Origin")
+        if (origin and urlparse(origin).netloc != self.headers.get("Host")) or self.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site"):
+            return self._send_json({"error": "拒绝跨站访问项目"}, 403)
+        if self.command == "GET" and parsed.path == "/api/v1/pdf":
+            key = parse_qs(parsed.query).get("doc", [""])[0]
+            pid = parse_qs(parsed.query).get("project", ["library"])[0]
+            path = PROJECT_API.state.pdf(pid, key)
+            if not path:
+                return self._send_json({"error": "没有可用的 PDF 副本"}, 404)
+            with path.open("rb") as source:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/pdf")
+                self.send_header("Content-Length", str(os.fstat(source.fileno()).st_size))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                shutil.copyfileobj(source, self.wfile)
+            return
+
+        async def dispatch(payload):
+            transport = httpx.ASGITransport(app=PROJECT_API)
+            async with httpx.AsyncClient(transport=transport, base_url="http://workspace") as client:
+                return await client.request(self.command, self.path, json=payload)
+
+        payload = None
+        if self.command == "POST":
+            if self.headers.get_content_type() != "application/json":
+                return self._send_json({"error": "请使用 JSON 请求"}, 415)
+            try:
+                payload = self._read_json_body()
+            except ValueError as exc:
+                return self._send_json({"error": str(exc)}, 400)
+        try:
+            response = asyncio.run(dispatch(payload))
+            result = response.json()
+            if response.is_error:
+                detail = result.get("detail")
+                result = {"error": detail if isinstance(detail, str) else "输入不符合要求，请检查长度和选中的论文"}
+            self._send_json(result, response.status_code)
+        except Exception:
+            logger.exception("Project request failed")
+            self._send_json({"error": "项目加载失败，请检查本地存储"}, 500)
+
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/v1/"):
+            return self._project_request(parsed)
         if parsed.path == '/api/settings/models':
             try:
                 self._local_settings_access()
@@ -356,6 +420,18 @@ class ResearchCopilotHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/health":
             self._send_json({"ok": True})
             return
+        if parsed.path == "/api/kb/imports":
+            return self._send_json({
+                "maxBytes": web_import.MAX_PDF_BYTES,
+                "maxPages": web_import.MAX_PDF_PAGES,
+            })
+        if parsed.path.startswith("/api/kb/imports/"):
+            if self.headers.get("Sec-Fetch-Site") in ("same-site", "cross-site"):
+                return self._send_json({"error": "拒绝跨站访问"}, 403)
+            job = IMPORT_QUEUE.status(parsed.path.split("/")[-1])
+            if not job:
+                return self._send_json({"error": "任务记录已过期，请查看论文库。"}, 404)
+            return self._send_json(job)
         if parsed.path == "/api/kb/stats":
             self._send_json(get_kb_stats())
             return
@@ -378,6 +454,8 @@ class ResearchCopilotHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/v1/"):
+            return self._project_request(parsed)
         if parsed.path in ('/api/settings/models/unlock','/api/settings/models/reveal','/api/settings/models'):
             try:
                 self._local_settings_access()
@@ -412,34 +490,38 @@ class ResearchCopilotHandler(SimpleHTTPRequestHandler):
             except Exception:
                 self._send_json({'error': '删除失败，请检查本地存储权限。'}, status=500)
             return
-        if parsed.path == '/api/kb/import':
-            from ingest.web_import import import_uploaded_pdf, MAX_PDF_BYTES, ImportBusy
+        if parsed.path in ("/api/kb/import", "/api/kb/imports"):
             try:
-                origin = self.headers.get('Origin')
-                if origin and urlparse(origin).netloc != self.headers.get('Host'):
-                    self._send_json({'error':'Cross-origin upload rejected'}, status=403)
-                    return
-                if self.headers.get('Content-Type', '').split(';')[0] != 'application/pdf':
-                    self._send_json({'error':'请上传 PDF 文件。'}, status=415)
-                    return
-                length = int(self.headers.get('Content-Length', '0'))
-                if not 0 < length <= MAX_PDF_BYTES:
-                    self._send_json({'error':'PDF 大小须为 1 字节至 20 MiB。'}, status=413)
-                    return
+                origin = self.headers.get("Origin")
+                if ((origin and urlparse(origin).netloc != self.headers.get("Host"))
+                        or self.headers.get("Sec-Fetch-Site") in ("same-site", "cross-site")):
+                    return self._send_json({"error": "Cross-origin upload rejected"}, 403)
+                if self.headers.get("Content-Type", "").split(";")[0] != "application/pdf":
+                    return self._send_json({"error": "请上传 PDF 文件。"}, 415)
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= web_import.MAX_PDF_BYTES:
+                    return self._send_json({"error": web_import.SIZE_ERROR}, 413)
                 self.connection.settimeout(60)
-                data = self.rfile.read(length)
-                if len(data) != length:
-                    raise ValueError('上传未完成，请重试。')
-                name = urllib_unquote(parse_qs(parsed.query).get('filename', ['document.pdf'])[0])
-                result = import_uploaded_pdf(data, name, KNOWLEDGE_BASE_PATH)
+                params = parse_qs(parsed.query)
+                name = params.get("filename", ["document.pdf"])[0][:255]
+                if parsed.path == "/api/kb/imports":
+                    project = params.get("project", ["library"])[0]
+                    if not re.fullmatch(r"library|[0-9a-f]{32}", project):
+                        return self._send_json({"error": "项目编号无效"}, 400)
+                    publish = PROJECT_API.state.prepare_import(project)
+                    job = IMPORT_QUEUE.enqueue(self.rfile, length, name, PROJECT_API.state.papers.root,
+                                               project, publish)
+                    return self._send_json(job, 202)
+                staged = web_import.stage_pdf(self.rfile, length, KNOWLEDGE_BASE_PATH)
+                result = web_import.import_staged(staged, name, KNOWLEDGE_BASE_PATH)
                 self._send_json(result, status=201)
-            except ImportBusy as exc:
-                self._send_json({'error':str(exc)},status=409)
+            except web_import.ImportBusy as exc:
+                self._send_json({"error": str(exc)}, status=409)
             except (ValueError, TimeoutError) as exc:
-                self._send_json({'error':str(exc)},status=400)
+                self._send_json({"error": str(exc)}, status=400)
             except Exception:
-                logger.error('PDF import failed; inspect local storage and PDF parser')
-                self._send_json({'error':'文档入库失败，请检查本地存储后重试。'},status=500)
+                logger.exception("PDF import failed")
+                self._send_json({"error": "文档入库失败，请检查本地存储后重试。"}, status=500)
             return
         if parsed.path=='/api/traces/branch':
             try:
@@ -483,7 +565,7 @@ class ResearchCopilotHandler(SimpleHTTPRequestHandler):
             except (ValueError, TypeError) as exc:
                 self._send_json({'error': str(exc)}, status=HTTPStatus.BAD_REQUEST)
             except FileNotFoundError:
-                self._send_json({'error': 'Knowledge base not built. Run python3 -m ingest.'}, status=HTTPStatus.CONFLICT)
+                self._send_json({'error': 'Knowledge base not built. Import a PDF in the web workspace.'}, status=HTTPStatus.CONFLICT)
             except Exception:
                 logger.exception('Playground retrieval failed')
                 self._send_json({'error': 'Retrieval failed. Check knowledge base and embedding configuration.'}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
@@ -625,7 +707,7 @@ class ResearchCopilotHandler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def _send_cors_headers(self):
-        if urlparse(self.path).path.startswith('/api/settings/'):return
+        if urlparse(self.path).path.startswith(('/api/settings/', '/api/v1/', '/api/kb/imports')):return
         allowed_origin = WEB_CORS_ORIGIN.strip()
         if not allowed_origin:
             return

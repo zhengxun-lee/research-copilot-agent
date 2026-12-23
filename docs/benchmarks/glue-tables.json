@@ -1,0 +1,197 @@
+[
+  {
+    "name": "BERT",
+    "arxiv": "1810.04805",
+    "sha256": "5692a5514787a8c6727b4ff3b726a3385798bc68e12138d1d4af83947e2acf6e",
+    "page": 6,
+    "table": "1",
+    "rows": [
+      {
+        "method": "OpenAI GPT",
+        "split": "test",
+        "values": {
+          "CoLA": 45.4,
+          "QNLI": 87.4,
+          "RTE": 56.0,
+          "MRPC": 82.3
+        }
+      },
+      {
+        "method": "BERT-base",
+        "split": "test",
+        "values": {
+          "CoLA": 52.1,
+          "QNLI": 90.5,
+          "RTE": 66.4,
+          "MRPC": 88.9
+        }
+      },
+      {
+        "method": "BERT-large",
+        "split": "test",
+        "values": {
+          "CoLA": 60.5,
+          "QNLI": 92.7,
+          "RTE": 70.1,
+          "MRPC": 89.3
+        }
+      }
+    ]
+  },
+  {
+    "name": "RoBERTa",
+    "arxiv": "1907.11692",
+    "sha256": "76a3872d244793563a5b000b818cbaf0ca8972ab1145d32be474c05b2a8f3070",
+    "page": 8,
+    "table": "5",
+    "rows": [
+      {
+        "method": "BERT-large",
+        "split": "dev",
+        "values": {
+          "CoLA": 60.6,
+          "QNLI": 92.3,
+          "RTE": 70.4,
+          "MRPC": 88.0
+        }
+      },
+      {
+        "method": "RoBERTa",
+        "split": "dev",
+        "values": {
+          "CoLA": 68.0,
+          "QNLI": 94.7,
+          "RTE": 86.6,
+          "MRPC": 90.9
+        }
+      },
+      {
+        "method": "RoBERTa",
+        "split": "test",
+        "values": {
+          "CoLA": 67.8,
+          "QNLI": 98.9,
+          "RTE": 88.2,
+          "MRPC": 92.3
+        }
+      }
+    ]
+  },
+  {
+    "name": "ALBERT",
+    "arxiv": "1909.11942",
+    "sha256": "d631c30f3f41684862e854ad1cb379e9dbf9b1c1fa1510ab618f45b8dfc07e2c",
+    "page": 9,
+    "table": "9",
+    "rows": [
+      {
+        "method": "ALBERT (1M)",
+        "split": "dev",
+        "values": {
+          "CoLA": 68.7,
+          "QNLI": 95.2,
+          "RTE": 88.1,
+          "MRPC": 90.2
+        }
+      },
+      {
+        "method": "ALBERT (1.5M)",
+        "split": "dev",
+        "values": {
+          "CoLA": 71.4,
+          "QNLI": 95.3,
+          "RTE": 89.2,
+          "MRPC": 90.9
+        }
+      },
+      {
+        "method": "ALBERT",
+        "split": "test",
+        "values": {
+          "CoLA": 69.1,
+          "QNLI": 99.2,
+          "RTE": 89.2,
+          "MRPC": 93.4
+        }
+      }
+    ]
+  },
+  {
+    "name": "ELECTRA",
+    "arxiv": "2003.10555",
+    "sha256": "6219a802dca3be0027fc88bb2ecd56806e6610ebfe4d083a4c18dd896f45b9ae",
+    "page": 7,
+    "table": "2",
+    "rows": [
+      {
+        "method": "ELECTRA-400K",
+        "split": "dev",
+        "values": {
+          "CoLA": 69.3,
+          "QNLI": 94.5,
+          "RTE": 86.8,
+          "MRPC": 90.6
+        }
+      },
+      {
+        "method": "ELECTRA-1.75M",
+        "split": "dev",
+        "values": {
+          "CoLA": 69.1,
+          "QNLI": 95.0,
+          "RTE": 88.0,
+          "MRPC": 90.8
+        }
+      },
+      {
+        "method": "BERT",
+        "split": "dev",
+        "values": {
+          "CoLA": 60.6,
+          "QNLI": 92.3,
+          "RTE": 70.4,
+          "MRPC": 88.0
+        }
+      }
+    ]
+  },
+  {
+    "name": "DeBERTa",
+    "arxiv": "2006.03654",
+    "sha256": "3d3d9c91ee5c9bb5795cbbd39479ff8f34e092a5d15ae899436f94a5be0df5ca",
+    "page": 6,
+    "table": "1",
+    "rows": [
+      {
+        "method": "DeBERTa-large",
+        "split": "dev",
+        "values": {
+          "CoLA": 70.5,
+          "QNLI": 95.3,
+          "RTE": 88.3,
+          "MRPC": 91.9
+        }
+      },
+      {
+        "method": "RoBERTa-large",
+        "split": "dev",
+        "values": {
+          "CoLA": 68.0,
+          "QNLI": 93.9,
+          "RTE": 86.6,
+          "MRPC": 90.9
+        }
+      },
+      {
+        "method": "ELECTRA-large",
+        "split": "dev",
+        "values": {
+          "CoLA": 69.1,
+          "QNLI": 95.0,
+          "RTE": 88.0,
+          "MRPC": 90.8
+        }
+      }
+    ]
+  }
+]

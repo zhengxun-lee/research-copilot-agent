@@ -145,8 +145,10 @@ def test_agent_executes_tool_and_returns_answer_on_second_step():
     class FakeRegistry:
         def __init__(self):
             self.calls = []
+
         def get_tool_specs(self):
             return []
+
         def execute(self, name, arguments):
             self.calls.append((name, arguments))
             return "tool-result"
@@ -163,6 +165,7 @@ def test_agent_executes_tool_and_returns_answer_on_second_step():
 
 def test_agent_returns_max_steps_error_when_loop_never_completes():
     from agent import ExecutionBudget
+
     agent = Agent(system_prompt="sys", tool_registry=None, budget=ExecutionBudget(max_repeated_calls=10))
     agent.model_router.route = lambda _text: _route_decision()
 
@@ -177,6 +180,7 @@ def test_agent_returns_max_steps_error_when_loop_never_completes():
     class FakeRegistry:
         def get_tool_specs(self):
             return []
+
         def execute(self, name, arguments):
             return "tool-result"
 
@@ -201,8 +205,10 @@ def test_agent_reuses_cached_tool_result_for_repeated_call():
     class FakeRegistry:
         def __init__(self):
             self.execute_calls = 0
+
         def get_tool_specs(self):
             return []
+
         def execute(self, name, arguments):
             self.execute_calls += 1
             return "tool-result"
@@ -221,19 +227,23 @@ def test_agent_appends_system_notice_when_loop_detected():
     agent.model_router.route = lambda _text: _route_decision()
 
     final_response = _completion(_message(content="ok"))
-    responses = iter([
-        _completion(_message(tool_calls=[_tool_call(arguments='{"query":"x"}')])),
-        _completion(_message(tool_calls=[_tool_call(arguments='{"query":"x"}')])),
-        _completion(_message(tool_calls=[_tool_call(arguments='{"query":"x"}')])),
-        final_response,
-    ])
+    responses = iter(
+        [
+            _completion(_message(tool_calls=[_tool_call(arguments='{"query":"x"}')])),
+            _completion(_message(tool_calls=[_tool_call(arguments='{"query":"x"}')])),
+            _completion(_message(tool_calls=[_tool_call(arguments='{"query":"x"}')])),
+            final_response,
+        ]
+    )
     agent.llm.chat = lambda **_kwargs: next(responses)
 
     class FakeRegistry:
         def __init__(self):
             self.execute_calls = 0
+
         def get_tool_specs(self):
             return []
+
         def execute(self, name, arguments):
             self.execute_calls += 1
             return "tool-result"
@@ -242,10 +252,7 @@ def test_agent_appends_system_notice_when_loop_detected():
     agent.run("hi")
 
     # The loop-detection notice should appear in the most recent assistant msg.
-    assistant_contents = [
-        m.get("content", "") for m in agent.memory.get_messages()
-        if m["role"] == "assistant"
-    ]
+    assistant_contents = [m.get("content", "") for m in agent.memory.get_messages() if m["role"] == "assistant"]
     assert any("System notice" in c for c in assistant_contents), assistant_contents
 
 
@@ -264,7 +271,7 @@ def test_agent_handles_tool_call_with_invalid_json_arguments():
     agent = Agent(system_prompt="sys")
     agent.model_router.route = lambda _text: _route_decision()
 
-    bad = _completion(_message(tool_calls=[_tool_call(arguments='{not json')]))
+    bad = _completion(_message(tool_calls=[_tool_call(arguments="{not json")]))
     ok = _completion(_message(content="recovered"))
     responses = iter([bad, ok])
     agent.llm.chat = lambda **_kwargs: next(responses)
@@ -272,8 +279,10 @@ def test_agent_handles_tool_call_with_invalid_json_arguments():
     class FakeRegistry:
         def __init__(self):
             self.execute_calls = 0
+
         def get_tool_specs(self):
             return []
+
         def execute(self, name, arguments):
             self.execute_calls += 1
             return "should-not-run"

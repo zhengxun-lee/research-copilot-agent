@@ -67,7 +67,7 @@ WEB_CORS_ORIGIN = safe_str_env("WEB_CORS_ORIGIN", "")
 def validate_config(quiet: bool = False) -> list[str]:
     """Validate critical configuration at startup.  Returns the list of issues.
 
-    When ``quiet`` is False (the default for CLI/Web entry points), each issue
+    When ``quiet`` is False (the default for Web startup), each issue
     is printed to stderr with an actionable hint so a first-time user knows
     exactly what to do.  When ``quiet`` is True (e.g. inside a test that has
     already stubbed config) the function stays silent.
@@ -127,7 +127,7 @@ def validate_config(quiet: bool = False) -> list[str]:
 def print_config_summary() -> None:
     """Print a short human-readable summary of the active configuration.
 
-    Used by the CLI ``/config`` command and the Web startup banner to give
+    Used by the Web startup banner to give
     the user a quick "what is the system actually using" snapshot.
     """
     from api_config import (

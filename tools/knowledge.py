@@ -90,7 +90,7 @@ class KnowledgeSearchTool(BaseTool):
         try:
             results = search(query, top_k=top_k, mode=self.retrieval_mode)
         except FileNotFoundError:
-            return "Knowledge base not found. Build it first with `python3 -m ingest`."
+            return "Knowledge base not found. Import a PDF in the web workspace."
         except Exception as exc:
             return f"Error: failed to search knowledge base. {exc}"
         enriched_results = self._attach_neighbor_context(results, max_neighbors=RETRIEVAL_NEIGHBORS)

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { JSDOM, VirtualConsole } from "jsdom";
 
 // DOM unit harness only. Production receives data exclusively from Python HTTP APIs.
-test("all workspace views, command palette and task transport initialize without client errors", async () => {
+test("workspace navigation and task transport initialize without client errors", async () => {
   const errors = [];
   const console = new VirtualConsole();
   console.on("jsdomError", (e) => errors.push(e));
@@ -88,20 +88,14 @@ test("all workspace views, command palette and task transport initialize without
           embedding: "unit-embedding",
         },
         api_configured: false,
-        retrieval: { mode: "keyword", embedding_enabled: hybridAvailable,
-          hybrid_available: hybridAvailable, hybrid_unavailable_reason: "请先配置 Embedding API" },
+        retrieval: {
+          mode: "keyword",
+          embedding_enabled: hybridAvailable,
+          hybrid_available: hybridAvailable,
+          hybrid_unavailable_reason: "请先配置 Embedding API",
+        },
         agent: { max_memory_turns: 10, router_enabled: routerEnabled },
       };
-    else if (url === "/api/kb/stats")
-      body = {
-        exists: false,
-        document_count: 0,
-        chunk_count: 0,
-        retrieval_mode: "keyword",
-        documents: [],
-      };
-    else if (url === "/api/retrieval/search")
-      body = { results: [], duration_ms: 2 };
     else if (url === "/api/tasks/start") body = { session_id: "unit-session" };
     else if (url.startsWith("/api/tasks/status"))
       body = {
@@ -184,18 +178,62 @@ test("all workspace views, command palette and task transport initialize without
   try {
     await import("../../web/app.js");
     await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(w.document.querySelector('[data-view="overview"]').hidden, false);
-    assert.equal(w.document.querySelector('[data-view="workspace"]').hidden, true);
-    w.location.hash = "workspace";
+    assert.equal(
+      w.document.querySelector('[data-view="overview"]').hidden,
+      false,
+    );
+    assert.equal(w.document.querySelector('[data-view="chat"]').hidden, true);
+    w.location.hash = "chat";
     await new Promise((resolve) => setTimeout(resolve, 5));
     assert.ok(w.document.querySelector(".empty-state h1"));
+    assert.equal(
+      w.document.querySelector('#siteLinks [href="#architecture"]'),
+      null,
+    );
+    const examples = w.document.querySelectorAll(".study-options button");
+    examples[1].click();
+    assert.equal(w.document.getElementById("excerptA").hidden, true);
+    assert.equal(w.document.getElementById("excerptB").hidden, false);
+    assert.equal(examples[1].getAttribute("aria-pressed"), "true");
+    examples[0].click();
+    assert.equal(w.document.getElementById("excerptA").hidden, false);
     const newChat = w.document.getElementById("newChatButton");
-    assert.equal(newChat.querySelector("svg, kbd, [data-icon]"), null);
-    assert.equal(w.document.querySelector('[data-view-link="workspace"] svg'), null);
+    assert.equal(newChat.getAttribute("aria-label"), "新建通用对话");
+    assert.ok(newChat.querySelector('[data-icon="compose"] svg'));
+    assert.equal(newChat.textContent.trim(), "新对话");
+    for (const [url, panel] of [
+      ["retrieval", "retrievalSettings"],
+      ["budget", "modelBudgetPanel"],
+      ["appearance", "appearancePanel"],
+    ]) {
+      w.location.hash = "settings/" + url;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      assert.equal(
+        w.document.querySelector('[data-view="settings"]').hidden,
+        false,
+      );
+      assert.equal(w.document.getElementById(panel).hidden, false);
+      assert.equal(
+        w.document.querySelector("[data-preference][aria-current]").dataset
+          .preference,
+        url,
+      );
+    }
+    newChat.click();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(w.location.hash, "#chat");
+    assert.equal(
+      w.document.activeElement,
+      w.document.getElementById("messageInput"),
+    );
+    assert.ok(w.document.querySelector('[data-view-link="chat"]'));
     const initialSessions = w.document.querySelectorAll(".session-row").length;
     newChat.click();
     newChat.click();
-    assert.equal(w.document.querySelectorAll(".session-row").length, initialSessions);
+    assert.equal(
+      w.document.querySelectorAll(".session-row").length,
+      initialSessions,
+    );
     // Native label activation must reach the file input without a JS .click proxy.
     const picker = w.document.getElementById("pdfUpload");
     let pickerClicks = 0;
@@ -206,7 +244,7 @@ test("all workspace views, command palette and task transport initialize without
     assert.equal(picker.closest("label").id, "pdfUploadLabel");
 
     assert.equal(w.document.querySelectorAll("[data-view]").length, 4);
-    for (const view of ["knowledge", "settings", "overview", "workspace"]) {
+    for (const view of ["settings", "overview", "chat"]) {
       w.location.hash = view;
       await new Promise((resolve) => setTimeout(resolve, 5));
       assert.equal(
@@ -226,7 +264,7 @@ test("all workspace views, command palette and task transport initialize without
     // All research uses the single composer; legacy retrieval links remain compatible.
     w.location.hash = "playground";
     await new Promise((resolve) => setTimeout(resolve, 10));
-    assert.equal(w.location.hash, "#workspace");
+    assert.equal(w.location.hash, "#chat");
     assert.equal(w.document.getElementById("messages").hidden, false);
     assert.equal(w.document.querySelector(".composer-wrap").hidden, false);
     assert.equal(w.document.getElementById("retrievalForm"), null);
@@ -237,30 +275,42 @@ test("all workspace views, command palette and task transport initialize without
     );
     assert.equal(w.document.querySelector("[data-command-open]"), null);
     assert.equal(w.document.getElementById("headerModel"), null);
-    w.document.dispatchEvent(
-      new w.KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }),
+    assert.equal(w.document.getElementById("searchLaunch"), null);
+    assert.equal(w.document.getElementById("commandPalette"), null);
+    const shortcut = new w.KeyboardEvent("keydown", {
+      key: "k",
+      metaKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    w.document.dispatchEvent(shortcut);
+    assert.equal(shortcut.defaultPrevented, false);
+    assert.deepEqual(
+      [...w.document.querySelectorAll("[data-project-tab]")].map(
+        (a) => a.dataset.projectTab,
+      ),
+      ["home", "papers"],
     );
-    assert.equal(w.document.querySelector("#commandPalette").open, true);
-    const search = w.document.querySelector("#commandSearch");
-    search.value = "知识库";
-    search.dispatchEvent(new w.Event("input"));
-    assert.equal(w.document.querySelectorAll("[data-command]").length, 1);
-    search.dispatchEvent(
-      new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    assert.equal(
+      w.document.querySelector(".start-research").hash,
+      w.document.querySelector(".workspace-link").hash,
     );
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    assert.equal(w.location.hash, "#knowledge");
-    w.location.hash = "workspace";
-    await new Promise((resolve) => setTimeout(resolve, 5));
     const input = w.document.querySelector("#messageInput");
+    assert.equal(calls.some(([url]) => url === "/api/kb/stats"), false);
     const retrieval = w.document.getElementById("composerRetrieval");
-    assert.deepEqual([...retrieval.options].map((o) => o.value), ["keyword", "semantic", "hybrid"]);
+    assert.deepEqual(
+      [...retrieval.options].map((o) => o.value),
+      ["keyword", "semantic", "hybrid"],
+    );
     assert.equal(w.document.getElementById("composerRouting").hidden, true);
     retrieval.value = "hybrid";
     retrieval.dispatchEvent(new w.Event("change"));
     assert.equal(retrieval.value, "keyword");
     assert.equal(w.document.getElementById("retrievalNotice").open, true);
-    assert.equal(w.document.getElementById("retrievalNoticeText").textContent, "请先配置 Embedding API");
+    assert.equal(
+      w.document.getElementById("retrievalNoticeText").textContent,
+      "请先配置 Embedding API",
+    );
     w.document.getElementById("closeRetrievalNotice").click();
     assert.equal(w.document.getElementById("retrievalNotice").open, false);
     hybridAvailable = true;
@@ -283,13 +333,25 @@ test("all workspace views, command palette and task transport initialize without
     );
     const countBeforeNew = w.document.querySelectorAll(".session-row").length;
     newChat.click();
-    assert.equal(w.document.querySelectorAll(".session-row").length, countBeforeNew + 1);
-    const blankSessionId = JSON.parse(w.localStorage.getItem("research-copilot-web-state")).activeSessionId;
+    assert.equal(
+      w.document.querySelectorAll(".session-row").length,
+      countBeforeNew + 1,
+    );
+    const blankSessionId = JSON.parse(
+      w.localStorage.getItem("research-copilot-web-state"),
+    ).activeSessionId;
     // Return to the answered conversation, then reuse the existing blank one.
     w.document.querySelectorAll(".session-item")[1].click();
     newChat.click();
-    assert.equal(w.document.querySelectorAll(".session-row").length, countBeforeNew + 1);
-    assert.equal(JSON.parse(w.localStorage.getItem("research-copilot-web-state")).activeSessionId, blankSessionId);
+    assert.equal(
+      w.document.querySelectorAll(".session-row").length,
+      countBeforeNew + 1,
+    );
+    assert.equal(
+      JSON.parse(w.localStorage.getItem("research-copilot-web-state"))
+        .activeSessionId,
+      blankSessionId,
+    );
     w.document.querySelectorAll(".session-item")[1].click();
     assert.equal(
       w.document.querySelector("#runtimeState").textContent,
@@ -354,7 +416,7 @@ test("all workspace views, command palette and task transport initialize without
     ).length;
     w.location.hash = "traces";
     await new Promise((resolve) => setTimeout(resolve, 10));
-    assert.equal(w.location.hash, "#workspace");
+    assert.equal(w.location.hash, "#chat");
     assert.equal(document.querySelector('[data-view="traces"]'), null);
     assert.equal(document.querySelector('[data-view-link="traces"]'), null);
     assert.equal(document.getElementById("replayWorkspace"), null);

@@ -1,4 +1,6 @@
 import hashlib
+import math
+from collections.abc import Iterable
 import re
 from typing import Dict, List, Pattern, Set, Union
 
@@ -173,6 +175,17 @@ def _cosine_dense(left: List[float], right: List[float]) -> float:
 # ---------------------------------------------------------------------------
 # Utility helpers
 # ---------------------------------------------------------------------------
+
+def matching_indices(index: dict[str, set[int]], terms: Iterable[str]) -> set[int]:
+    matches = set()
+    for term in terms:
+        matches.update(index.get(term, ()))
+    return matches
+
+
+def inverse_document_frequency(total: int, frequency: int) -> float:
+    return math.log(1 + (total - frequency + 0.5) / (frequency + 0.5))
+
 
 def safe_chunk_index(item: dict, default: int = 10**9) -> int:
     try:

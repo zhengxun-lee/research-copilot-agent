@@ -2,7 +2,7 @@ import { renderMarkdown } from "./markdown.js";
 
 // Patch existing nodes: do not replay entrance animations or reset selection/details
 // each time the server delivers a cumulative snapshot.
-export function patchMarkdown(target, text) {
+function patchMarkdown(target, text) {
   if (target._streamText === text) return;
   target._streamText = text;
   const template = target.ownerDocument.createElement("template");

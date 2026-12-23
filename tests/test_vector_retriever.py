@@ -58,3 +58,20 @@ def test_vector_candidates_skip_large_corpus_without_lexical_match():
     retriever._term_to_doc_indices = {"cat": {0}, "dog": {1}}
 
     assert retriever._candidate_indices("transformer") == []
+
+
+def test_document_vectors_are_reused_across_index_refreshes(monkeypatch):
+    retriever = OpenAIEmbeddingRetriever(enabled=False)
+    retriever.enabled = True
+    item = {"title": "Study", "content": "retrieval results", "chunk_id": "c1"}
+    batches = []
+
+    def embed(texts):
+        batches.append(texts)
+        return [[1.0, 0.0] for _ in texts]
+
+    monkeypatch.setattr("retrievers.vector.load_knowledge_base", lambda: [item.copy()])
+    monkeypatch.setattr(retriever, "_embed_texts", embed)
+    for _ in range(2):
+        assert retriever.search("retrieval") == [{"item": item, "score": 1.0}]
+    assert batches == [["retrieval"], ["Study\n\nretrieval results"], ["retrieval"]]
