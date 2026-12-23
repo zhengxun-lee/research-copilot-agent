@@ -6,11 +6,40 @@ A literature review often starts with a spreadsheet. You copy a score from one p
 
 Take BERT LARGE on CoLA. The [BERT paper, Table 1](https://arxiv.org/pdf/1810.04805#page=6) reports **60.5** on the test set. The [RoBERTa paper, Table 5](https://arxiv.org/pdf/1907.11692#page=8) lists **60.6** for the same model on the development set. Without the split and the source row, that difference is easy to mistake for a performance gain.
 
-Research Copilot keeps the evidence beside the comparison. Upload papers to a conversation, look up a metric, and click a score to highlight its cell in the original PDF. You can check the row, column and experiment notes before using the result in your own work.
+Research Copilot runs in your desktop browser. Use **Deep Research** to ask questions across papers and follow citations back to the PDF. Switch to **Paper Reader** to highlight a passage, add a note or translate it as you read.
 
-[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Try it with BERT](#check-a-result) · [Benchmarks](#benchmarks) · [Architecture](docs/architecture.md)
+[简体中文](README.zh-CN.md) · [Features](#features) · [Quick start](#quick-start) · [Try it with BERT](#check-a-result) · [Benchmarks](#benchmarks)
 
 ![Research Copilot home page with its animated orbital mark](docs/screenshots/home.gif)
+
+## Features
+
+### Deep Research
+
+Use **+** to upload PDFs to a conversation. Follow-up questions use the same collection. You can narrow the selection below the input box or click a citation to open the source page beside the answer.
+
+| Task | Try this in the chat | What happens |
+| --- | --- | --- |
+| Explore a difference | `Compare these papers` | Get a conversational answer with sources. Follow up with a question such as “Which paper includes an ablation study?” |
+| Build a comparison table | `/compare` | Review methods, datasets and results in the same thread. Add a column for training cost, edit individual cells and export to CSV, Markdown or LaTeX. |
+| Check a reported score | `/lookup CoLA` | Inspect matching rows, scores and dataset splits. Click a value to locate the original cell or select two rows to check whether they can be compared. |
+| Draft a report | `/report Pretraining objectives and evaluation splits` | Gather evidence from the selected papers and export a cited report with the source excerpts as Markdown. |
+
+**Organize conversations by project.** A project can share background instructions such as “Focus on low-resource experiments and keep development and test results separate.” Each conversation keeps its own PDFs, index and messages. Standalone conversations work too.
+
+**A model is optional.** Without one, answers, table cells and reports show retrieved excerpts, which may lack context. Connect a model for synthesis or to ask questions without attaching papers. Table lookup always runs locally.
+
+### Paper Reader
+
+Open a PDF in **论文阅读器** and select a passage.
+
+- **Highlight and annotate.** Write a note beside the text and press `Ctrl + Enter` or `⌘ + Enter` to save. Click the highlight to revisit or edit the note.
+- **Ask about a passage.** Choose **提问** to include the selection in your question. The conversation stays focused on the open paper.
+- **Translate locally.** Choose **翻译** to translate between English and Chinese. You can save the translation as a note. This requires a compatible browser and may prompt a language pack download.
+
+![A note attached to a highlighted passage in the BERT abstract](docs/screenshots/reader.png)
+
+To take several papers into a new conversation, select them in the library and click **用选中论文新建研究**. The conversation gets its own copies. Deleting it leaves the library originals and annotations intact.
 
 ## Quick start
 
@@ -38,7 +67,9 @@ py -3.12 -m venv .venv
 
 </details>
 
-Open [127.0.0.1:7860](http://127.0.0.1:7860). Keep the server on localhost. It is designed for one user and has no sign-in or access controls.
+Open [127.0.0.1:7860](http://127.0.0.1:7860). For generated answers and reports, configure an OpenAI-compatible endpoint under **设置 → 对话模型** (Settings → Chat models).
+
+**Privacy and deployment.** Keep this single-user server on localhost. It has no sign-in or access controls. Remote model providers may receive questions, relevant excerpts, project background and recent conversation history. See [model settings and storage](docs/configuration.md).
 
 ## Check a result
 
@@ -51,28 +82,6 @@ Open [127.0.0.1:7860](http://127.0.0.1:7860). Keep the server on localhost. It i
 ![BERT BASE and BERT LARGE selected on the left, with 52.1 highlighted in the source PDF on the right](docs/screenshots/compare.png)
 
 To reproduce the mismatch above, add the [RoBERTa PDF](https://arxiv.org/pdf/1907.11692) to the same conversation and run `/lookup CoLA` again. Select **60.5** and **60.6**. The app flags the different splits and skips the subtraction. You can still export both source rows as CSV.
-
-## Work with your own papers
-
-### Deep Research
-
-Each conversation has its own PDFs, search index, messages and tasks. Group related conversations in a project to share research background while keeping their papers separate.
-
-| In the chat | What you get |
-| --- | --- |
-| `/lookup CoLA BERT` | Rows in the CoLA column filtered by method name, with links to the PDF. |
-| `/compare` | A table of methods, datasets and results. Edit the columns and export to CSV, Markdown or LaTeX. |
-| `/report Pretraining objectives and evaluation splits` | A report on the selected papers with numbered references and Markdown export. |
-
-Without a model, the workspace shows matching excerpts. For generated answers and reports, add an OpenAI-compatible model under **设置 → 对话模型** (Settings → Chat models). You can then ask questions with or without attachments.
-
-If you use a **remote model**, the provider may receive your questions, relevant excerpts, project background and recent conversation history. Check [model settings and storage](docs/configuration.md) before using private documents.
-
-### Paper Reader
-
-Open **论文阅读器** to read from a separate library. Select a passage to attach a note, ask about the open paper, or translate between English and Chinese. Translation runs on the device. It requires a compatible browser and may prompt you to download a language pack.
-
-![A note attached to a highlighted passage in the BERT abstract](docs/screenshots/reader.png)
 
 ## Benchmarks
 
@@ -111,18 +120,3 @@ The first command downloads and verifies five public PDFs. Both scripts write to
 [Environment and methodology](docs/benchmarks/README.md) · [Timing data](docs/benchmarks/search-run.json)
 
 </details>
-
-## Development
-
-The Python server loads the bundled UI from [web/](web/). The React and TypeScript sources for both workspaces live in [frontend/projects/](frontend/projects/). To rebuild and test, use a [supported Node.js version](package.json) and run the following in the activated Python environment.
-
-```bash
-python -m pip install -e ".[dev]"
-npm ci
-make build-web
-npm run check
-npm test
-python -m pytest -q
-```
-
-[Development guide](docs/development.md) · [Architecture](docs/architecture.md) · [Retrieval and routing](docs/methods.md) · [Configuration](docs/configuration.md)
