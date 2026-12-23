@@ -2,13 +2,11 @@
 
 ## Project background
 
-A literature review often starts with a spreadsheet. You copy a score from one paper, find the same model in another, and notice a small discrepancy. **Which number belongs in your comparison?**
+Comparing papers means keeping track of how each study defined its task, split its data and measured its results. By the time you start writing, a score in a spreadsheet or a sentence in your notes can be hard to trace back to the original evidence.
 
-Take BERT LARGE on CoLA. The [BERT paper, Table 1](https://arxiv.org/pdf/1810.04805#page=6) reports **60.5** on the test set. The [RoBERTa paper, Table 5](https://arxiv.org/pdf/1907.11692#page=8) lists **60.6** for the same model on the development set. Without the split and the source row, that difference is easy to mistake for a performance gain.
+Research Copilot brings literature review and close reading into one browser workspace. Use **Deep Research** to ask questions across papers, organize results and draft reports with citations. Open **Paper Reader** to highlight a passage, write a note, translate it or ask a follow-up question.
 
-Research Copilot runs in your desktop browser. Use **Deep Research** to ask questions across papers and follow citations back to the PDF. Switch to **Paper Reader** to highlight a passage, add a note or translate it as you read.
-
-[简体中文](README.zh-CN.md) · [Features](#features) · [Quick start](#quick-start) · [Try it with BERT](#check-a-result) · [Benchmarks](#benchmarks)
+[简体中文](README.zh-CN.md) · [Features](#features) · [Quick start](#quick-start) · [Verify results](#verify-results) · [Benchmarks](#benchmarks)
 
 ![Research Copilot home page with its animated orbital mark](docs/screenshots/home.gif)
 
@@ -20,12 +18,12 @@ Use **+** to upload PDFs to a conversation. Follow-up questions use the same col
 
 | Task | Try this in the chat | What happens |
 | --- | --- | --- |
-| Explore a difference | `Compare these papers` | Get a conversational answer with sources. Follow up with a question such as “Which paper includes an ablation study?” |
-| Build a comparison table | `/compare` | Review methods, datasets and results in the same thread. Add a column for training cost, edit individual cells and export to CSV, Markdown or LaTeX. |
-| Check a reported score | `/lookup CoLA` | Inspect matching rows, scores and dataset splits. Click a value to locate the original cell or select two rows to check whether they can be compared. |
-| Draft a report | `/report Pretraining objectives and evaluation splits` | Gather evidence from the selected papers and export a cited report with the source excerpts as Markdown. |
+| Explore a difference | `Compare these papers` | Follow the citations and ask about differences in assumptions, methods or limitations. |
+| Build a comparison table | `/compare` | Review methods, datasets and results in the same thread. Add your own columns, edit individual cells and export to CSV, Markdown or LaTeX. |
+| Check a reported score | `/lookup <column>` | Inspect matching rows, scores and dataset splits. Click a value to locate the original cell or select two rows to check whether they can be compared. |
+| Draft a report | `/report <topic>` | Gather evidence from the selected papers and export a cited report with the source excerpts as Markdown. |
 
-**Organize conversations by project.** A project can share background instructions such as “Focus on low-resource experiments and keep development and test results separate.” Each conversation keeps its own PDFs, index and messages. Standalone conversations work too.
+**Organize conversations by project.** Conversations in a project share background information and research priorities. Each conversation keeps its own PDFs, index and messages. Standalone conversations work too.
 
 **A model is optional.** Without one, answers, table cells and reports show retrieved excerpts, which may lack context. Connect a model for synthesis or to ask questions without attaching papers. Table lookup always runs locally.
 
@@ -37,13 +35,13 @@ Open a PDF in **论文阅读器** and select a passage.
 - **Ask about a passage.** Choose **提问** to include the selection in your question. The conversation stays focused on the open paper.
 - **Translate locally.** Choose **翻译** to translate between English and Chinese. You can save the translation as a note. This requires a compatible browser and may prompt a language pack download.
 
-![A note attached to a highlighted passage in the BERT abstract](docs/screenshots/reader.png)
+![A note attached to a highlighted passage in the PDF](docs/screenshots/reader.png)
 
 To take several papers into a new conversation, select them in the library and click **用选中论文新建研究**. The conversation gets its own copies. Deleting it leaves the library originals and annotations intact.
 
 ## Quick start
 
-Run the web app locally with Python 3.12. The frontend is prebuilt, and **the example below needs no API key**. The interface is in Chinese and accepts English commands.
+Run the web app locally with Python 3.12. The frontend is prebuilt. **Reading, notes, local search and table lookup require no API key.** The interface is in Chinese and accepts English commands.
 
 ```bash
 git clone https://github.com/zhengxun-lee/research-copilot-agent.git
@@ -71,21 +69,17 @@ Open [127.0.0.1:7860](http://127.0.0.1:7860). For generated answers and reports,
 
 **Privacy and deployment.** Keep this single-user server on localhost. It has no sign-in or access controls. Remote model providers may receive questions, relevant excerpts, project background and recent conversation history. See [model settings and storage](docs/configuration.md).
 
-## Check a result
+## Verify results
 
-**How far apart are BERT BASE and BERT LARGE on the CoLA test set?**
+Upload a text-based PDF in **Deep Research** and type `/lookup` followed by a column heading from the paper. The results show matching rows, values and sources. Click a value to highlight its cell in the side-by-side PDF view, where you can check the row label, heading and table notes.
 
-1. Download the [BERT paper](https://arxiv.org/pdf/1810.04805). Open **深度研究** (Deep Research) and use **+** to upload the PDF.
-2. Once the paper is ready, send `/lookup CoLA`. Click **52.1** to open Table 1 on page 6. The reader highlights the cell in the BERT BASE row.
-3. Select **BERT BASE** first and **BERT LARGE** second. Verify the split, metric, units and setup in the paper, then confirm the comparison. The difference is **+8.4** on the reported scale, from 52.1 to 60.5.
+![Experimental results alongside the highlighted source cell in the PDF](docs/screenshots/compare.png)
 
-![BERT BASE and BERT LARGE selected on the left, with 52.1 highlighted in the source PDF on the right](docs/screenshots/compare.png)
-
-To reproduce the mismatch above, add the [RoBERTa PDF](https://arxiv.org/pdf/1907.11692) to the same conversation and run `/lookup CoLA` again. Select **60.5** and **60.6**. The app flags the different splits and skips the subtraction. You can still export both source rows as CSV.
+Select two rows to check for differences in column headings, dataset splits and units. The app explains any mismatch it detects. Once you have checked the experimental setup and confirmed that the results are comparable, you can view the difference. You can also export the source rows as CSV.
 
 ## Benchmarks
 
-**Finding the page and finding the score are different tasks.** On 60 GLUE lookups across five papers, keyword search returned the right page every time. The retrieved excerpts contained the target number in only 12 cases. The table extractor uses the positions of headers, row labels and values in the PDF to locate candidates.
+We evaluated table lookup on 60 GLUE results from five public papers. Keyword search returned the target page in all 60 cases. The retrieved excerpts contained the target number in only 12 cases. The table extractor uses the positions of headers, row labels and values in the PDF to locate candidates.
 
 | Table lookup outcome | Cases |
 | --- | ---: |
@@ -93,7 +87,7 @@ To reproduce the mismatch above, add the [RoBERTa PDF](https://arxiv.org/pdf/190
 | Multiple candidates, including the labelled result | 4 |
 | No match or a single incorrect match | 0 |
 
-All four ambiguous cases came from DeBERTa. The authors reported the same scores in Table 1 and again in Table 12 of the appendix. Both locations appear in the results. This small development set covers text-based PDFs. Scans, merged headers and tables split across pages still need manual review.
+In all four ambiguous cases, the same scores appeared in the main text and the appendix. Both locations appear in the results. This small development set covers text-based PDFs. Scans, merged headers and tables split across pages still need manual review.
 
 [Evaluation method](docs/benchmarks/evidence.md) · [Labels](docs/benchmarks/glue-tables.json) · [All 60 results](docs/benchmarks/evidence-run.json)
 
